@@ -337,22 +337,23 @@ class WeatherProvider {
 
 async function moveTo(destinationId, label) {
     // `vscode.moveViews` is the built-in command the workbench uses to relocate
-    // views; fall back to the interactive picker if it is unavailable.
+    // views (it also opens the destination); fall back to the picker if it fails.
     try {
         await vscode.commands.executeCommand("vscode.moveViews", {
             viewIds: [VIEW_ID],
             destinationId,
         });
-        await vscode.commands.executeCommand(`${VIEW_ID}.focus`);
     } catch {
         await pickMove(`Choose ${label}`);
     }
 }
 
 async function pickMove(hint) {
-    await vscode.commands.executeCommand(`${VIEW_ID}.focus`);
     if (hint) vscode.window.setStatusBarMessage(`Pixel Weather: ${hint}`, 6000);
-    await vscode.commands.executeCommand("workbench.action.moveFocusedView");
+    // Pass the view id explicitly: focusing the view first does not work, because
+    // focus lands inside the webview and the workbench then reports that no view
+    // is focused.
+    await vscode.commands.executeCommand("workbench.action.moveFocusedView", VIEW_ID);
 }
 
 function activate(context) {
