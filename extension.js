@@ -179,17 +179,17 @@ const PREVIEW_TYPES = [
     "snow", "heavy-snow", "thunderstorm", "hail", "rainbow", "aurora", "aurora-storm",
 ];
 
-const MAX_PARTY = 6;
+const MAX_PETS = 6;
 
-/** Look up a Pokémon by name or number on PokeAPI; returns { id, name } or throws. */
-async function lookupPokemon(input) {
-    const key = S.normalizePokemonName(input);
-    if (!key) throw new Error(`"${input}" is not a valid Pokémon name or number`);
+/** Look up a pet by name or number in the sprite catalogue; returns { id, name } or throws. */
+async function lookupPet(input) {
+    const key = S.normalizePetName(input);
+    if (!key) throw new Error(`"${input}" is not a valid pet name or number`);
     try {
         const j = await getJson(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(key)}`, 15000);
         return { id: j.id, name: j.name };
     } catch (e) {
-        if (/HTTP 404/.test(e.message)) throw new Error(`No Pokémon called "${input}"`);
+        if (/HTTP 404/.test(e.message)) throw new Error(`No pet called "${input}"`);
         throw e;
     }
 }
@@ -205,7 +205,7 @@ class WeatherProvider {
         this.timer = undefined;
         this.retryTimer = undefined;
         this.preview = undefined; // temporary preview weather, not persisted
-        this.party = []; // resolved Pokémon: [{ id, name }]
+        this.petList = []; // resolved pets: [{ id, name }]
         this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
         this.status.command = "pixelWeather.focus";
         context.subscriptions.push(this.status);
@@ -300,25 +300,25 @@ class WeatherProvider {
     }
 
     /**
-     * Resolve the configured party (names or numbers) to PokeAPI ids. Lookups are
-     * cached in globalState so this only hits pokeapi.co for new names.
+     * Resolve the configured pets (names or numbers) to sprite ids. Lookups are
+     * cached in globalState so this only goes to the network for new names.
      */
-    async resolveParty() {
+    async resolvePets() {
         const cfg = this.cfg();
-        if (!cfg.get("pokemon.enabled", false)) {
-            this.party = [];
+        if (!cfg.get("pets.enabled", false)) {
+            this.petList = [];
             return;
         }
-        const names = (cfg.get("pokemon.party", []) || []).slice(0, MAX_PARTY);
-        const cache = { ...(this.context.globalState.get("pixelWeather.pokeIds") || {}) };
+        const names = (cfg.get("pets.names", []) || []).slice(0, MAX_PETS);
+        const cache = { ...(this.context.globalState.get("pixelWeather.petIds") || {}) };
         const out = [];
         const failed = [];
         for (const raw of names) {
-            const key = S.normalizePokemonName(raw);
+            const key = S.normalizePetName(raw);
             if (!key) { failed.push(raw); continue; }
             if (!cache[key]) {
                 try {
-                    cache[key] = await lookupPokemon(key);
+                    cache[key] = await lookupPet(key);
                 } catch (e) {
                     failed.push(raw);
                     continue;
@@ -326,8 +326,8 @@ class WeatherProvider {
             }
             out.push(cache[key]);
         }
-        await this.context.globalState.update("pixelWeather.pokeIds", cache);
-        this.party = out;
+        await this.context.globalState.update("pixelWeather.petIds", cache);
+        this.petList = out;
         if (failed.length) {
             vscode.window.showWarningMessage(`Pixel Weather: could not find ${failed.map((f) => `"${f}"`).join(", ")}`);
         }
@@ -336,10 +336,10 @@ class WeatherProvider {
     pets() {
         const cfg = this.cfg();
         return {
-            enabled: cfg.get("pokemon.enabled", false),
-            party: this.party,
-            shiny: cfg.get("pokemon.shiny", false),
-            size: cfg.get("pokemon.size", 1),
+            enabled: cfg.get("pets.enabled", false),
+            list: this.petList,
+            altColors: cfg.get("pets.altColors", false),
+            size: cfg.get("pets.size", 1),
         };
     }
 
@@ -508,60 +508,60 @@ function activate(context) {
         provider.post();
     });
 
-    const party = () => [...(provider.cfg().get("pokemon.party", []) || [])];
-    const savePokemon = async (list, enable) => {
+    const petNames = () => [...(provider.cfg().get("pets.names", []) || [])];
+    const savePets = async (list, enable) => {
         const cfg = provider.cfg();
-        await cfg.update("pokemon.party", list, vscode.ConfigurationTarget.Global);
-        if (enable && !cfg.get("pokemon.enabled", false)) {
-            await cfg.update("pokemon.enabled", true, vscode.ConfigurationTarget.Global);
+        await cfg.update("pets.names", list, vscode.ConfigurationTarget.Global);
+        if (enable && !cfg.get("pets.enabled", false)) {
+            await cfg.update("pets.enabled", true, vscode.ConfigurationTarget.Global);
         }
-        // The config listener resolves the party and updates the view.
+        // The config listener resolves the pets and updates the view.
     };
 
-    reg("pixelWeather.addPokemon", async () => {
-        const list = party();
-        if (list.length >= MAX_PARTY) {
-            vscode.window.showWarningMessage(`Pixel Weather: the party is full (${MAX_PARTY}). Remove one first.`);
+    reg("pixelWeather.addPet", async () => {
+        const list = petNames();
+        if (list.length >= MAX_PETS) {
+            vscode.window.showWarningMessage(`Pixel Weather: you already have ${MAX_PETS} pets. Remove one first.`);
             return;
         }
         const value = await vscode.window.showInputBox({
-            title: "Add a Pokémon companion",
-            prompt: 'Name or Pokédex number, e.g. "pikachu", "Mr. Mime", "133"',
+            title: "Add an anime pet",
+            prompt: 'Character name or number, e.g. "25" or "133"',
             ignoreFocusOut: true,
         });
         if (!value || !value.trim()) return;
         try {
             const mon = await vscode.window.withProgress(
                 { location: vscode.ProgressLocation.Notification, title: `Looking up ${value.trim()}…` },
-                () => lookupPokemon(value)
+                () => lookupPet(value)
             );
-            const cache = { ...(context.globalState.get("pixelWeather.pokeIds") || {}) };
+            const cache = { ...(context.globalState.get("pixelWeather.petIds") || {}) };
             cache[mon.name] = mon;
-            await context.globalState.update("pixelWeather.pokeIds", cache);
-            await savePokemon([...list, mon.name], true);
+            await context.globalState.update("pixelWeather.petIds", cache);
+            await savePets([...list, mon.name], true);
         } catch (e) {
             vscode.window.showErrorMessage(`Pixel Weather: ${e.message}`);
         }
     });
 
-    reg("pixelWeather.removePokemon", async () => {
-        const list = party();
+    reg("pixelWeather.removePet", async () => {
+        const list = petNames();
         if (!list.length) {
-            vscode.window.showInformationMessage("Pixel Weather: no Pokémon in the party yet.");
+            vscode.window.showInformationMessage("Pixel Weather: no pets yet.");
             return;
         }
         const pick = await vscode.window.showQuickPick(
             list.map((name, i) => ({ label: name, index: i })),
-            { title: "Remove a Pokémon companion" }
+            { title: "Remove an anime pet" }
         );
         if (!pick) return;
         list.splice(pick.index, 1);
-        await savePokemon(list, false);
+        await savePets(list, false);
     });
 
-    reg("pixelWeather.togglePokemon", async () => {
+    reg("pixelWeather.togglePets", async () => {
         const cfg = provider.cfg();
-        await cfg.update("pokemon.enabled", !cfg.get("pokemon.enabled", false), vscode.ConfigurationTarget.Global);
+        await cfg.update("pets.enabled", !cfg.get("pets.enabled", false), vscode.ConfigurationTarget.Global);
     });
 
     reg("pixelWeather.moveView", () => pickMove());
@@ -581,8 +581,8 @@ function activate(context) {
                 provider.refresh(true);
             }
             if (e.affectsConfiguration("pixelWeather.refreshMinutes")) provider.schedule();
-            if (e.affectsConfiguration("pixelWeather.pokemon")) {
-                provider.resolveParty().then(() => provider.post());
+            if (e.affectsConfiguration("pixelWeather.pets")) {
+                provider.resolvePets().then(() => provider.post());
                 return;
             }
             provider.post();
@@ -597,7 +597,7 @@ function activate(context) {
 
     provider.schedule();
     provider.updateStatus();
-    provider.resolveParty().then(() => provider.post());
+    provider.resolvePets().then(() => provider.post());
     if (provider.isStale()) provider.refresh();
 }
 

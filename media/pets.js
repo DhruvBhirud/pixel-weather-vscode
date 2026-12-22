@@ -1,6 +1,6 @@
-// Pixel Weather — Pokémon companions.
+// Pixel Weather — anime pets.
 // Each pet is an <img> laid over the canvas, so animated GIF sprites from the
-// PokeAPI/sprites repository play natively. The scene loop drives them through
+// community sprite repository play natively. The scene loop drives them through
 // PW_PETS.tick / render, and they read the landscape and weather through
 // window.PW_SCENE. Sprites load at runtime from raw.githubusercontent.com; none
 // are bundled with the extension.
@@ -13,7 +13,7 @@
     const cap = (s) => s.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
 
     let pets = [];
-    let cfg = { enabled: false, party: [], shiny: false, size: 1 };
+    let cfg = { enabled: false, list: [], altColors: false, size: 1 };
     let cfgKey = "";
     let lastH = 0;
 
@@ -22,8 +22,8 @@
     }
 
     function configure(c) {
-        cfg = { enabled: !!c.enabled, party: c.party || [], shiny: !!c.shiny, size: c.size || 1 };
-        const key = JSON.stringify([cfg.enabled, cfg.party.map((p) => p.id), cfg.shiny, cfg.size]);
+        cfg = { enabled: !!c.enabled, list: c.list || [], altColors: !!c.altColors, size: c.size || 1 };
+        const key = JSON.stringify([cfg.enabled, cfg.list.map((p) => p.id), cfg.altColors, cfg.size]);
         if (key === cfgKey) return;
         cfgKey = key;
         rebuild();
@@ -34,8 +34,8 @@
         pets = [];
         if (!cfg.enabled || !scene()) return;
         const { W } = scene().size();
-        const n = Math.min(6, cfg.party.length);
-        cfg.party.slice(0, 6).forEach((m, i) => pets.push(makePet(m, W * (0.12 + (0.76 * (i + 0.5)) / n))));
+        const n = Math.min(6, cfg.list.length);
+        cfg.list.slice(0, 6).forEach((m, i) => pets.push(makePet(m, W * (0.12 + (0.76 * (i + 0.5)) / n))));
     }
 
     function makePet(m, x) {
@@ -51,7 +51,7 @@
             state: "idle", timer: rand(0.5, 2.5), lift: 0, vl: 0, nw: 0, nh: 0, w: 0, h: 0,
             held: false, awake: 0, say: "", sayT: 0, dead: false, shiver: 0,
         };
-        const urls = SH.pokemonSpriteUrls(m.id, cfg.shiny);
+        const urls = SH.petSpriteUrls(m.id, cfg.altColors);
         let ui = 0;
         el.onerror = () => {
             ui++;

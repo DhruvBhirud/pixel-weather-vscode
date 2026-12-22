@@ -186,7 +186,7 @@ body {
     cursor: grabbing;
 }
 
-/* Pokémon companions sit on top of the canvas, under the info overlay. */
+/* Pets sit on top of the canvas, under the info overlay. */
 .pets {
     position: absolute;
     inset: 0;

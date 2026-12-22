@@ -1651,12 +1651,12 @@
             settle();
         }
         terrainKey = "";
-        if (window.PW_PETS) window.PW_PETS.configure(m.pets || { enabled: false, party: [] });
+        if (window.PW_PETS) window.PW_PETS.configure(m.pets || { enabled: false, list: [] });
         updateOverlay();
         drawNow();
     });
 
-    // Small API for pets.js (the Pokémon companions live in DOM elements on top).
+    // Small API for pets.js (the pets live in DOM elements on top).
     window.PW_SCENE = {
         size: () => ({ W, H, PS }),
         groundAt: (x) => surfaceAt(x), // art-pixel y of the ground surface

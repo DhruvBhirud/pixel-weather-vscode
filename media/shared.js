@@ -226,11 +226,11 @@
     }
 
     /**
-     * Turn what a user types ("Mr. Mime", "Farfetch'd", "Nidoran♀", "25") into a
-     * PokeAPI identifier ("mr-mime", "farfetchd", "nidoran-f", "25"). Returns ""
+     * Turn what a user types ("Mr. Mime", "Nidoran♀", "25") into a catalogue
+     * identifier ("mr-mime", "nidoran-f", "25"). Returns ""
      * when nothing usable is left.
      */
-    function normalizePokemonName(input) {
+    function normalizePetName(input) {
         let s = String(input == null ? "" : input).trim().toLowerCase();
         s = s.replace(/♀/g, "-f").replace(/♂/g, "-m");
         s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // Flabébé -> flabebe
@@ -240,12 +240,12 @@
     }
 
     /**
-     * Sprite URLs from the PokeAPI/sprites repository, best first: Black/White
+     * Sprite URLs from the community sprite repository, best first: Black/White
      * animated GIF, Showdown animated GIF, then the static front sprite.
      */
-    function pokemonSpriteUrls(id, shiny) {
+    function petSpriteUrls(id, alt) {
         const base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon";
-        const sh = shiny ? "shiny/" : "";
+        const sh = alt ? "shiny/" : "";
         return [
             `${base}/versions/generation-v/black-white/animated/${sh}${id}.gif`,
             `${base}/other/showdown/${sh}${id}.gif`,
@@ -280,8 +280,8 @@
         parseKp,
         auroraStrength,
         auroraLevel,
-        normalizePokemonName,
-        pokemonSpriteUrls,
+        normalizePetName,
+        petSpriteUrls,
         formatAge,
     };
 });

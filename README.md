@@ -30,8 +30,8 @@ A small, living pixel-art landscape for VS Code that shows the **real weather** 
 - **Touch the weather**: drag across the scene to blow rain, snow and hail away, push the
   clouds, clear the fog and sweep snow off the ground. Click things to make them react
   (see [Interacting with the scene](#interacting-with-the-scene)).
-- **Pokémon mode** (optional): keep up to six Pokémon as pets that wander the landscape and
-  react to the weather (see [Pokémon mode](#pok%C3%A9mon-mode)).
+- **Anime pets** (optional): keep up to six pixel pets that wander the landscape and react
+  to the weather (see [Anime pets](#anime-pets)).
 - **Works offline**: without a connection it keeps showing the last weather, tagged with its
   age, and retries every couple of minutes.
 
@@ -72,24 +72,24 @@ A small, living pixel-art landscape for VS Code that shows the **real weather** 
 | Click the sky | A shooting star at night, a small flock of birds by day; lightning in a storm |
 | Hover the aurora during a storm | The curtains flare up |
 
-## Pokémon mode
+## Anime pets
 
-Off by default. Turn it on with `pixelWeather.pokemon.enabled`, or use the buttons in the
+Off by default. Turn it on with `pixelWeather.pets.enabled`, or use the buttons in the
 view's title bar (`…` menu):
 
-- `Pixel Weather: Add a Pokémon Companion…`: type a name (`pikachu`, `Mr. Mime`, `Farfetch'd`) or a
-  Pokédex number. It is checked against PokeAPI and added to your party (up to 6).
-- `Pixel Weather: Remove a Pokémon Companion…`: pick one to remove.
-- `Pixel Weather: Toggle Pokémon Mode`.
+- `Pixel Weather: Add an Anime Pet…`: type a character name or number. It is checked
+  against the sprite catalogue and added to your pets (up to 6).
+- `Pixel Weather: Remove an Anime Pet…`: pick one to remove.
+- `Pixel Weather: Toggle Anime Pets`.
 
 The pets walk around, rest, and hop now and then. They hurry in rain and thunder, slow down
 in snow and heat, shiver in the cold, leave a trail through the snow, and fall asleep at
 night. Click one to wake it or make it hop; drag one to pick it up and let go to drop it.
 Lightning startles them.
 
-Sprites are the animated Black/White sprites from
-[PokeAPI/sprites](https://github.com/PokeAPI/sprites), with the Showdown and static sprites
-as a fallback. They are loaded when the scene opens and are not bundled with the extension.
+Sprites are animated pixel sprites from a community sprite repository on GitHub, with static
+sprites as a fallback. They are loaded when the scene opens and are not bundled with the
+extension.
 
 ## Settings
 
@@ -106,10 +106,10 @@ as a fallback. They are loaded when the scene opens and are not bundled with the
 | `pixelWeather.statusBar` | `true` | Show the temperature in the status bar |
 | `pixelWeather.forceWeather` | `auto` | Always show one weather type |
 | `pixelWeather.forceTime` | `auto` | Always show one time of day |
-| `pixelWeather.pokemon.enabled` | `false` | Show Pokémon pets in the scene |
-| `pixelWeather.pokemon.party` | `["pikachu"]` | Names or Pokédex numbers, up to 6 |
-| `pixelWeather.pokemon.shiny` | `false` | Use the shiny sprites |
-| `pixelWeather.pokemon.size` | `1` | Sprite scale (0.5–3) |
+| `pixelWeather.pets.enabled` | `false` | Show anime pets in the scene |
+| `pixelWeather.pets.names` | `["25"]` | Names or numbers, up to 6 |
+| `pixelWeather.pets.altColors` | `false` | Use the alternate colour sprites |
+| `pixelWeather.pets.size` | `1` | Sprite scale (0.5–3) |
 
 ## Privacy
 
@@ -118,7 +118,7 @@ as a fallback. They are loaded when the scene opens and are not bundled with the
 - **Weather, forecast, UV, air quality and place search** go to open-meteo.com.
 - **Aurora**: only for locations above 45° latitude, the current Kp index is read from NOAA
   (services.swpc.noaa.gov).
-- **Pokémon mode**, only when it is enabled: names are looked up once on pokeapi.co (the
+- **Anime pets**, only when they are enabled: names are looked up once on pokeapi.co (the
   answer is cached), and sprites load from raw.githubusercontent.com.
 - Nothing else is sent anywhere, and there is no telemetry.
 
@@ -179,7 +179,6 @@ skipped with a note in the run.
 
 ## Legal
 
-Pokémon and Pokémon character names are trademarks of Nintendo, Game Freak and The Pokémon
-Company. This extension is not affiliated with or endorsed by them. No Pokémon artwork is
-included in the extension; Pokémon mode loads sprites from the PokeAPI/sprites repository at
-runtime, only when you turn it on.
+The pet characters and their sprites belong to their respective owners. This extension is
+not affiliated with or endorsed by them. No character artwork is included in the extension;
+sprites are loaded at runtime from a community repository, only when you turn the pets on.

@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -30,7 +30,7 @@
     "pixel art",
     "ambient",
     "sidebar",
-    "pokemon",
+    "anime",
     "pet"
   ],
   "main": "./extension.js",
@@ -108,19 +108,19 @@
         "icon": "$(move)"
       },
       {
-        "command": "pixelWeather.addPokemon",
-        "title": "Add a Pokémon Companion…",
+        "command": "pixelWeather.addPet",
+        "title": "Add an Anime Pet…",
         "category": "Pixel Weather",
         "icon": "$(add)"
       },
       {
-        "command": "pixelWeather.removePokemon",
-        "title": "Remove a Pokémon Companion…",
+        "command": "pixelWeather.removePet",
+        "title": "Remove an Anime Pet…",
         "category": "Pixel Weather"
       },
       {
-        "command": "pixelWeather.togglePokemon",
-        "title": "Toggle Pokémon Mode",
+        "command": "pixelWeather.togglePets",
+        "title": "Toggle Anime Pets",
         "category": "Pixel Weather"
       }
     ],
@@ -167,19 +167,19 @@
           "group": "move@3"
         },
         {
-          "command": "pixelWeather.addPokemon",
+          "command": "pixelWeather.addPet",
           "when": "view == pixelWeather.scene",
-          "group": "pokemon@1"
+          "group": "pets@1"
         },
         {
-          "command": "pixelWeather.removePokemon",
+          "command": "pixelWeather.removePet",
           "when": "view == pixelWeather.scene",
-          "group": "pokemon@2"
+          "group": "pets@2"
         },
         {
-          "command": "pixelWeather.togglePokemon",
+          "command": "pixelWeather.togglePets",
           "when": "view == pixelWeather.scene",
-          "group": "pokemon@3"
+          "group": "pets@3"
         }
       ]
     },
@@ -300,28 +300,28 @@
           "default": "auto",
           "description": "Override the time of day shown in the scene (\"auto\" = local time at the location)."
         },
-        "pixelWeather.pokemon.enabled": {
+        "pixelWeather.pets.enabled": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Pokémon mode: your chosen Pokémon live in the scene as pets. Sprites load from the [PokeAPI/sprites](https://github.com/PokeAPI/sprites) repository on GitHub."
+          "markdownDescription": "Anime pets: your chosen characters live in the scene as pets. Sprites load at runtime from a community sprite repository on GitHub."
         },
-        "pixelWeather.pokemon.party": {
+        "pixelWeather.pets.names": {
           "type": "array",
           "items": {
             "type": "string"
           },
           "maxItems": 6,
           "default": [
-            "pikachu"
+            "25"
           ],
-          "markdownDescription": "Up to 6 Pokémon by name or Pokédex number, e.g. `[\"pikachu\", \"eevee\", \"133\"]`. Or use **Pixel Weather: Add a Pokémon Companion…**."
+          "markdownDescription": "Up to 6 pets by name or number, e.g. `[\"25\", \"133\"]`. Or use **Pixel Weather: Add an Anime Pet…**."
         },
-        "pixelWeather.pokemon.shiny": {
+        "pixelWeather.pets.altColors": {
           "type": "boolean",
           "default": false,
-          "description": "Use the shiny colour variants."
+          "description": "Use the alternate colour variants."
         },
-        "pixelWeather.pokemon.size": {
+        "pixelWeather.pets.size": {
           "type": "number",
           "default": 1,
           "minimum": 0.5,
