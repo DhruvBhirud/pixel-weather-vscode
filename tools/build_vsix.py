@@ -16,6 +16,8 @@ INCLUDE = [
     "README.md",
     "CHANGELOG.md",
     "LICENSE.txt",
+    "media/shared.js",
+    "media/astro.js",
     "media/scene.js",
     "media/scene.css",
     "media/activity.svg",

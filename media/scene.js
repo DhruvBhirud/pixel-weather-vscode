@@ -1,15 +1,19 @@
 // Pixel Weather — webview renderer.
 // Draws a low-resolution procedural landscape onto a canvas that is scaled up
 // with nearest-neighbour filtering. Weather is a set of continuous parameters
-// (cloud, gloom, rain, snow, hail, thunder, fog, wind) that ease toward the
-// target derived from live data, so changes blend in instead of popping.
+// (cloud, gloom, rain, snow, hail, thunder, fog, wind, rainbow, aurora) that
+// ease toward the target derived from live data, so changes blend in instead
+// of popping. Pure helpers live in shared.js (PW_SHARED) and astro.js (PW_ASTRO).
 (function () {
     "use strict";
 
     const vscode = acquireVsCodeApi();
+    const SH = window.PW_SHARED;
+    const AS = window.PW_ASTRO;
     const canvas = document.getElementById("scene");
     const ctx = canvas.getContext("2d");
     const $ = (id) => document.getElementById(id);
+    const DAY_MS = 86400000;
 
     // ---------- helpers ----------
     const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -23,6 +27,8 @@
     ];
     const rgb = (c) =>
         `rgb(${clamp(c[0] | 0, 0, 255)},${clamp(c[1] | 0, 0, 255)},${clamp(c[2] | 0, 0, 255)})`;
+    const rgba = (c, a) =>
+        `rgba(${clamp(c[0] | 0, 0, 255)},${clamp(c[1] | 0, 0, 255)},${clamp(c[2] | 0, 0, 255)},${clamp(a, 0, 1).toFixed(3)})`;
     const rand = (a, b) => a + Math.random() * (b - a);
 
     function mulberry32(seed) {
@@ -40,9 +46,13 @@
     let W = 0;
     let H = 0;
     let PS = 3;
-    let settings = { pixelSize: 3, showInfo: true, forceWeather: "auto", forceTime: "auto", sky: "realistic" };
+    let settings = {
+        pixelSize: 3, showInfo: true, forceWeather: "auto", forceTime: "auto",
+        sky: "realistic", motion: "auto", season: "auto",
+    };
     let data = null;
     let loading = false;
+    let offline = false;
     let errorMsg = null;
     let initialized = false;
     let seedKey = "";
@@ -50,7 +60,11 @@
     const saved = vscode.getState() || {};
     let snowCover = saved.snowCover || 0;
 
-    const ZERO = { cloud: 0.15, gloom: 0, rain: 0, snow: 0, hail: 0, thunder: 0, fog: 0, drizzle: 0, icy: 0, wind: 8 };
+    const KEYS = ["cloud", "gloom", "rain", "snow", "hail", "thunder", "fog", "drizzle", "icy", "wind", "rainbow", "aurora"];
+    const ZERO = {
+        cloud: 0.15, gloom: 0, rain: 0, snow: 0, hail: 0, thunder: 0, fog: 0,
+        drizzle: 0, icy: 0, wind: 8, rainbow: 0, aurora: 0,
+    };
     const cur = { ...ZERO };
     let target = { ...ZERO };
 
@@ -70,31 +84,21 @@
         "heavy-snow": { cloud: 1, gloom: 0.45, snow: 1 },
         thunderstorm: { cloud: 1, gloom: 0.95, rain: 0.85, thunder: 1 },
         hail: { cloud: 1, gloom: 0.85, rain: 0.35, hail: 0.8, thunder: 0.5 },
+        // Preview-only types.
+        rainbow: { cloud: 0.3, rainbow: 1 },
+        aurora: { cloud: 0.05, aurora: 1 },
     };
     const PRECIP_OR_FOG = new Set(["fog", "drizzle", "light-rain", "rain", "heavy-rain",
         "light-snow", "snow", "heavy-snow", "thunderstorm", "hail", "overcast"]);
+    const RAINBOW_OK = new Set(["clear", "mainly-clear", "partly-cloudy"]);
 
-    function typeForCode(c) {
-        if (c === 0) return "clear";
-        if (c === 1) return "mainly-clear";
-        if (c === 2) return "partly-cloudy";
-        if (c === 3) return "overcast";
-        if (c === 45 || c === 48) return "fog";
-        if (c >= 51 && c <= 57) return "drizzle";
-        if (c === 61 || c === 66 || c === 80) return "light-rain";
-        if (c === 63 || c === 81) return "rain";
-        if (c === 65 || c === 67 || c === 82) return "heavy-rain";
-        if (c === 71 || c === 77) return "light-snow";
-        if (c === 73 || c === 85) return "snow";
-        if (c === 75 || c === 86) return "heavy-snow";
-        if (c === 95) return "thunderstorm";
-        if (c === 96 || c === 99) return "hail";
-        return "partly-cloudy";
+    function isForced() {
+        return settings.forceWeather && settings.forceWeather !== "auto";
     }
 
     function computeTarget() {
-        const forced = settings.forceWeather && settings.forceWeather !== "auto";
-        const type = forced ? settings.forceWeather : data ? typeForCode(data.code) : "partly-cloudy";
+        const forced = isForced();
+        const type = forced ? settings.forceWeather : data ? SH.typeForCode(data.code) : "partly-cloudy";
         const base = TYPES[type] || TYPES["partly-cloudy"];
         const t = { ...ZERO, gloom: 0, ...base };
         if (data && !forced) {
@@ -103,10 +107,13 @@
             if (data.visibility != null && data.visibility < 1500) {
                 t.fog = Math.max(t.fog, (1 - data.visibility / 1500) * 0.9);
             }
-            if (data.code === 56 || data.code === 57 || data.code === 66 || data.code === 67) t.icy = 1;
+            if ([56, 57, 66, 67].includes(data.code)) t.icy = 1;
             // Measured precipitation nudges intensity up for unusually heavy hours.
             if (t.rain > 0 && data.rain > 0) t.rain = clamp(Math.max(t.rain, data.rain / 6), 0, 1);
             if (t.snow > 0 && data.snowfall > 0) t.snow = clamp(Math.max(t.snow, data.snowfall / 3), 0, 1);
+            // Sun after rain -> rainbow (still needs the sun up; checked when drawing).
+            t.rainbow = data.recentRain && RAINBOW_OK.has(type) ? 1 : 0;
+            t.aurora = data.aurora || 0;
         }
         // Signed horizontal wind (km/h): meteorological direction is where it blows FROM.
         if (data) {
@@ -117,11 +124,21 @@
         } else {
             t.wind = 8;
         }
-        if (forced && (type === "thunderstorm" || type === "heavy-rain")) t.wind = Math.sign(t.wind) * Math.max(Math.abs(t.wind), 25);
+        if (forced && (type === "thunderstorm" || type === "heavy-rain")) {
+            t.wind = Math.sign(t.wind) * Math.max(Math.abs(t.wind), 25);
+        }
         return { type, t };
     }
 
     let currentType = "partly-cloudy";
+
+    // ---------- motion ----------
+    const reduceMq = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+    function motionMode() {
+        const m = settings.motion || "auto";
+        if (m !== "auto") return m;
+        return reduceMq && reduceMq.matches ? "reduced" : "full";
+    }
 
     // ---------- time of day ----------
     const PAL = {
@@ -144,6 +161,12 @@
         const m = String(s).match(/T(\d{2}):(\d{2})/);
         return m ? +m[1] * 60 + +m[2] : NaN;
     }
+    function utcOffsetMs() {
+        return data ? data.utcOffset * 1000 : -new Date().getTimezoneOffset() * 60000;
+    }
+    function location() {
+        return data && data.location ? data.location : { lat: 45, lon: 0 };
+    }
     function timeState() {
         let sr = data ? parseHM(data.sunrise) : NaN;
         let ss = data ? parseHM(data.sunset) : NaN;
@@ -151,19 +174,25 @@
             sr = 390;
             ss = 1110;
         }
+        let ft = settings.forceTime;
+        // Previews that only make sense at a certain time pick it themselves.
+        if (ft === "auto" && settings.forceWeather === "aurora") ft = "night";
+        if (ft === "auto" && settings.forceWeather === "rainbow") ft = "day";
         let m;
-        switch (settings.forceTime) {
+        switch (ft) {
             case "dawn": m = sr + 5; break;
             case "day": m = sr + (ss - sr) * 0.35; break;
             case "dusk": m = ss - 5; break;
             case "night": m = ((ss + sr + 1440) / 2) % 1440; break;
             default: {
-                const off = data ? data.utcOffset * 1000 : -new Date().getTimezoneOffset() * 60000;
-                const now = new Date(Date.now() + off);
+                const now = new Date(Date.now() + utcOffsetMs());
                 m = now.getUTCHours() * 60 + now.getUTCMinutes() + now.getUTCSeconds() / 60;
             }
         }
-        return { m, sr, ss };
+        // The UTC instant matching minute `m` of today at the location (for the moon).
+        const off = utcOffsetMs();
+        const dayStart = Math.floor((Date.now() + off) / DAY_MS) * DAY_MS - off;
+        return { m, sr, ss, dayStart, ms: dayStart + m * 60000 };
     }
     function paletteAt(m, sr, ss) {
         const k = [
@@ -180,16 +209,10 @@
         return PAL.NIGHT;
     }
 
-    function moonPhase() {
-        const ref = Date.UTC(2000, 0, 6, 18, 14);
-        const p = ((Date.now() - ref) / 86400000 / 29.530588853) % 1;
-        return p < 0 ? p + 1 : p;
-    }
-
     function themeBg() {
-        const v = getComputedStyle(document.documentElement)
-            .getPropertyValue("--vscode-sideBar-background").trim() ||
-            getComputedStyle(document.documentElement).getPropertyValue("--vscode-editor-background").trim();
+        const cs = getComputedStyle(document.documentElement);
+        const v = cs.getPropertyValue("--vscode-sideBar-background").trim() ||
+            cs.getPropertyValue("--vscode-editor-background").trim();
         const m = v.match(/^#([0-9a-f]{6})/i);
         if (m) {
             const n = parseInt(m[1], 16);
@@ -199,8 +222,35 @@
         return r ? [+r[1], +r[2], +r[3]] : [30, 30, 34];
     }
 
+    // ---------- seasons ----------
+    const SEASONS = {
+        spring: {
+            hill: [70, 116, 62],
+            trees: [[[104, 168, 84], [70, 126, 58]], [[232, 170, 200], [190, 120, 160]], [[96, 156, 76], [64, 118, 54]]],
+            accents: [[255, 186, 214], [255, 236, 130], [250, 250, 250], [190, 160, 255]],
+            rate: 0.4,
+        },
+        summer: {
+            hill: [58, 100, 50],
+            trees: [[[54, 118, 56], [36, 86, 42]], [[70, 132, 60], [46, 98, 44]]],
+            accents: [[244, 222, 96], [250, 250, 250]],
+            rate: 0.1,
+        },
+        autumn: {
+            hill: [112, 94, 58],
+            trees: [[[214, 124, 42], [168, 82, 34]], [[226, 182, 58], [176, 128, 40]], [[186, 64, 44], [132, 40, 34]]],
+            accents: [[206, 140, 52], [170, 70, 40]],
+            rate: 0.3,
+        },
+        winter: { hill: [84, 82, 80], trees: null, accents: [], rate: 0 },
+    };
+    function currentSeason() {
+        if (settings.season && settings.season !== "auto") return settings.season;
+        return SH.seasonFor(new Date(Date.now() + utcOffsetMs()), location().lat);
+    }
+
     // ---------- terrain ----------
-    let back = [], front = [], hills = [], stars = [];
+    let back = [], front = [], hills = [], stars = [], trees = [], accents = [];
     let backMax = 1, frontMax = 1;
 
     function ridge(rnd, spacing, minH, maxH, sMin, sMax, jitter) {
@@ -229,8 +279,8 @@
     }
 
     function genTerrain() {
-        const loc = data && data.location;
-        const seed = loc ? Math.round(loc.lat * 1000) * 31 + Math.round(loc.lon * 1000) : 1337;
+        const loc = location();
+        const seed = Math.round(loc.lat * 1000) * 31 + Math.round(loc.lon * 1000);
         const rnd = mulberry32(seed);
         back = ridge(rnd, 26, H * 0.32, H * 0.55, 0.55, 1.1, 2);
         front = ridge(rnd, 18, H * 0.18, H * 0.36, 0.5, 1.0, 2);
@@ -248,6 +298,17 @@
         for (let i = 0; i < n; i++) {
             stars.push({ x: Math.floor(rnd() * W), y: Math.floor(rnd() * H * 0.6), ph: rnd() * 6.28, b: 0.4 + rnd() * 0.6 });
         }
+        trees = [];
+        const scale = clamp(H / 60, 0.7, 1.6);
+        for (let x = 2 + Math.floor(rnd() * 6); x < W - 2; x += 4 + Math.floor(rnd() * 10)) {
+            if (rnd() < 0.75) {
+                trees.push({ x, h: Math.round(lerp(3, 6, rnd()) * scale), pine: rnd() < 0.5, ph: rnd() * 6.28, k: rnd() });
+            }
+        }
+        accents = [];
+        for (let x = 0; x < W; x++) {
+            if (rnd() < 0.35) accents.push({ x, dy: Math.floor(rnd() * 2), k: rnd(), c: rnd() });
+        }
         terrainKey = "";
     }
 
@@ -257,7 +318,8 @@
 
     function renderTerrain(env) {
         const key = [W, H, Math.round(env.light * 40), Math.round(snowCover * 30), Math.round(env.gloomAmt * 10),
-            Math.round(cur.fog * 10), env.skyBot.map((v) => v >> 3).join("."), env.tint.map((v) => v >> 3).join(".")].join("|");
+            Math.round(cur.fog * 10), env.skyBot.map((v) => v >> 3).join("."), env.tint.map((v) => v >> 3).join("."),
+            env.season].join("|");
         if (key === terrainKey) return;
         terrainKey = key;
         tCanvas.width = W;
@@ -272,10 +334,11 @@
             return mix(o, fogC, cur.fog * fogK);
         };
         const capBase = env.tempC > 18 ? 0.93 : env.tempC > 8 ? 0.84 : 0.74;
+        const S = SEASONS[env.season] || SEASONS.summer;
         const layers = [
             { h: back, base: [128, 140, 166], rim: [184, 194, 214], snow: [238, 242, 250], aerial: 0.35, fog: 0.55, cap: backMax * (capBase - 0.4 * snowCover) },
             { h: front, base: [84, 94, 116], rim: [128, 138, 160], snow: [226, 232, 242], aerial: 0.14, fog: 0.4, cap: frontMax * (capBase + 0.04 - 0.5 * snowCover) },
-            { h: hills, base: [52, 60, 74], rim: [84, 94, 110], snow: [220, 226, 236], aerial: 0, fog: 0.22, cap: Infinity },
+            { h: hills, base: S.hill, rim: mul(S.hill, 1.35), snow: [220, 226, 236], aerial: 0, fog: 0.22, cap: Infinity },
         ];
         for (const ly of layers) {
             const base = prep(ly.base, ly.aerial, ly.fog);
@@ -305,6 +368,69 @@
                 }
                 tctx.fillStyle = snowDepth > 0 ? cols.snow : cols.rim;
                 tctx.fillRect(x, top, 1, 1);
+            }
+        }
+        // Flowers / fallen leaves on the hills, hidden under snow.
+        if (S.accents.length && snowCover < 0.4) {
+            const accentCols = S.accents.map((c) => rgb(prep(c, 0, 0.22)));
+            for (const a of accents) {
+                if (a.k >= S.rate) continue;
+                tctx.fillStyle = accentCols[Math.floor(a.c * accentCols.length)];
+                tctx.fillRect(a.x, H - hills[a.x] + 1 + a.dy, 1, 1);
+            }
+        }
+    }
+
+    // ---------- trees ----------
+    function drawTrees(env) {
+        const S = SEASONS[env.season] || SEASONS.summer;
+        const shade = (c) => rgb(mix(tint(mul(c, env.light), env.tint, 0.55), [190, 195, 200], cur.fog * 0.2));
+        const trunk = shade([92, 66, 46]);
+        const snowC = shade([235, 240, 248]);
+        const leafCols = S.trees ? S.trees.map(([l, d]) => [shade(l), shade(d)]) : null;
+        const wk = Math.abs(cur.wind) * gust;
+        const amp = Math.min(1.6, wk / 18);
+        const lean = wk > 35 ? windDir() : 0;
+        const snowy = snowCover > 0.35;
+        for (const t of trees) {
+            const base = H - hills[t.x];
+            const s = Math.round(Math.sin(time * (1.4 + wk * 0.04) + t.ph) * amp) + lean;
+            const trunkH = Math.max(1, Math.round(t.h * 0.35));
+            const crownH = t.h - trunkH;
+            const top = base - t.h;
+            ctx.fillStyle = trunk;
+            ctx.fillRect(t.x, base - trunkH, 1, trunkH);
+            if (!leafCols) {
+                // Bare winter tree: the upper trunk and twigs sway.
+                for (let r = 0; r < crownH; r++) {
+                    const off = r < crownH / 2 ? s : 0;
+                    ctx.fillRect(t.x + off, top + r, 1, 1);
+                }
+                ctx.fillRect(t.x - 1 + s, top + 1, 1, 1);
+                ctx.fillRect(t.x + 1 + s, top + Math.min(2, crownH - 1), 1, 1);
+                if (snowy) {
+                    ctx.fillStyle = snowC;
+                    ctx.fillRect(t.x + s, top, 1, 1);
+                    ctx.fillRect(t.x - 1 + s, top + 1, 1, 1);
+                }
+                continue;
+            }
+            const [leaf, dark] = leafCols[Math.floor(t.k * leafCols.length)];
+            for (let r = 0; r < crownH; r++) {
+                const off = r < crownH / 2 ? s : r < crownH * 0.8 ? Math.trunc(s / 2) : 0;
+                let w;
+                if (crownH < 3) w = r === 0 ? 1 : 3;
+                else if (t.pine) w = Math.min(5, 1 + 2 * Math.round((r * 2) / (crownH - 1)));
+                else w = r === 0 || r === crownH - 1 ? 3 : 5;
+                const x0 = t.x + off - (w >> 1);
+                ctx.fillStyle = leaf;
+                ctx.fillRect(x0, top + r, w, 1);
+                ctx.fillStyle = dark;
+                ctx.fillRect(x0 + w - 1, top + r, 1, 1);
+                if (snowy && (r === 0 || (t.pine && r % 2 === 0))) {
+                    ctx.fillStyle = snowC;
+                    ctx.fillRect(x0, top + r, Math.ceil(w / 2), 1);
+                }
             }
         }
     }
@@ -411,6 +537,7 @@
     let splashes = [];
     let flakes = [];
     let hail = [];
+    let streaks = [];
     let gust = 1;
 
     function surfaceAt(x) {
@@ -419,12 +546,13 @@
     }
 
     function updatePrecip(dt) {
+        const pm = motionMode() === "reduced" ? 0.5 : 1; // fewer particles when motion is reduced
         const slant = clamp((cur.wind * gust) * 0.012, -0.7, 0.7);
         const ext = Math.ceil(Math.abs(slant) * H) + 2;
         const spawnX = () => (slant > 0 ? rand(-ext, W) : rand(0, W + ext));
 
         // Rain / drizzle
-        const rainWant = Math.round(cur.rain * W * (cur.drizzle > 0.5 ? 0.5 : 0.9));
+        const rainWant = Math.round(cur.rain * W * (cur.drizzle > 0.5 ? 0.5 : 0.9) * pm);
         while (drops.length < rainWant) {
             drops.push({
                 x: spawnX(), y: initialized ? rand(-H * 0.3, 0) : rand(-H, H),
@@ -455,7 +583,7 @@
         }
 
         // Snow
-        const snowWant = Math.round(cur.snow * W * 0.8);
+        const snowWant = Math.round(cur.snow * W * 0.8 * pm);
         while (flakes.length < snowWant) {
             flakes.push({
                 x: spawnX(), y: initialized ? rand(-H * 0.2, 0) : rand(-H, H),
@@ -474,9 +602,9 @@
         }
 
         // Hail: fast, bounces once.
-        const hailWant = Math.round(cur.hail * W * 0.35);
+        const hailWant = Math.round(cur.hail * W * 0.35 * pm);
         while (hail.length < hailWant) {
-            hail.push({ x: spawnX(), y: rand(-H * 0.3, 0), vy: rand(90, 120), bounced: false, life: 1 });
+            hail.push({ x: spawnX(), y: rand(-H * 0.3, 0), vy: rand(90, 120), bounced: false });
             if (hail.length > 800) break;
         }
         for (let i = hail.length - 1; i >= 0; i--) {
@@ -490,6 +618,22 @@
                 if (hail.length > hailWant) hail.splice(i, 1);
                 else { h.x = spawnX(); h.y = rand(-6, 0); h.vy = rand(90, 120); h.bounced = false; }
             }
+        }
+
+        // Wind streaks in strong gusts.
+        const wk = Math.abs(cur.wind) * gust;
+        if (wk > 22 && Math.random() < dt * (wk - 20) * 0.15 * pm) {
+            const dir = windDir();
+            streaks.push({
+                x: dir > 0 ? -8 : W + 8, y: rand(H * 0.15, H * 0.75), len: Math.floor(rand(3, 8)),
+                v: dir * rand(50, 90) * (wk / 30), life: rand(0.8, 1.6),
+            });
+        }
+        for (let i = streaks.length - 1; i >= 0; i--) {
+            const s = streaks[i];
+            s.x += s.v * dt;
+            s.life -= dt;
+            if (s.life <= 0 || s.x < -20 || s.x > W + 20) streaks.splice(i, 1);
         }
     }
 
@@ -537,12 +681,15 @@
 
     function frame(now) {
         requestAnimationFrame(frame);
-        if (last < 0) last = now - FRAME; // draw on the very first frame
+        const mode = motionMode();
+        // "still" redraws twice a minute so the time of day keeps moving.
+        const interval = mode === "full" ? FRAME : mode === "reduced" ? 100 : 30000;
+        if (last < 0) last = now - interval; // draw on the very first frame
         const elapsed = now - last;
-        if (elapsed < FRAME - 1) return;
+        if (elapsed < interval - 1) return;
         last = now;
         if (W <= 0 || H <= 0) return;
-        step(Math.min(0.1, elapsed / 1000));
+        if (mode !== "still") step(Math.min(0.12, elapsed / 1000));
         draw();
     }
 
@@ -550,13 +697,20 @@
         if (W > 0 && H > 0) draw();
     }
 
+    /** For "still" mode: run the simulation briefly so the frozen frame looks natural. */
+    function settle() {
+        if (W <= 0 || H <= 0) return;
+        for (let i = 0; i < 150; i++) step(0.033);
+        bolt = null;
+        flash = 0;
+        secondFlash = -1;
+    }
+
     let snowSaveT = 0;
     function step(dt) {
         time += dt;
         const k = Math.min(1, dt * 0.25);
-        for (const key of ["cloud", "gloom", "rain", "snow", "hail", "thunder", "fog", "drizzle", "icy", "wind"]) {
-            cur[key] += (target[key] - cur[key]) * k;
-        }
+        for (const key of KEYS) cur[key] += (target[key] - cur[key]) * k;
         gust = 1 + 0.25 * Math.sin(time * 0.7) + 0.15 * Math.sin(time * 1.9 + 1);
 
         // Snow builds up while it snows and melts slowly when it is above freezing.
@@ -633,6 +787,7 @@
         const gloomAmt = cur.gloom * cur.cloud;
         const light = pal.light * (1 - 0.45 * gloomAmt) * (1 - 0.15 * cur.fog);
         const themeMode = settings.sky === "theme";
+        const mode = motionMode();
 
         let skyTop, skyBot;
         if (themeMode) {
@@ -647,7 +802,9 @@
             skyTop = mix(skyTop, fogC, cur.fog * 0.5);
             skyBot = mix(skyBot, fogC, cur.fog * 0.75);
         }
-        const env = { light, tint: pal.tint, skyBot, gloomAmt, star: pal.star, tempC: tempC() };
+        const env = {
+            light, tint: pal.tint, skyBot, gloomAmt, star: pal.star, tempC: tempC(), season: currentSeason(),
+        };
         lastEnv = env;
 
         // Sky
@@ -678,7 +835,16 @@
             }
         }
 
-        drawCelestial(tm, env);
+        // Aurora: only in a dark sky, and the clouds hide it.
+        const auroraA = cur.aurora * clamp((pal.star - 0.4) / 0.5, 0, 1) * (1 - cur.cloud) * (1 - cur.fog);
+        if (auroraA > 0.02) drawAurora(auroraA);
+
+        const sun = drawCelestial(tm, pal);
+
+        // Rainbow opposite the sun, after rain, while the sun shines.
+        const rainbowA = cur.rainbow * (sun ? sun.vis : 0) * clamp((pal.light - 0.6) / 0.3, 0, 1) *
+            clamp(1 - cur.rain * 3, 0, 1) * (1 - cur.fog);
+        if (rainbowA > 0.02 && sun) drawRainbow(sun.x, rainbowA);
 
         // Cloud colours
         const cBase = mix([250, 251, 253], [88, 92, 104], clamp(cur.gloom, 0, 1));
@@ -693,14 +859,15 @@
         if (deck > 0.01) {
             const depth = deck * H * 0.22;
             const deckC = mul(cLit, 0.82);
+            const edge = (x) => depth + 1.6 * Math.sin((x - deckOffset) * 0.27) + 1.2 * Math.sin((x - deckOffset * 0.6) * 0.11 + 1);
             ctx.fillStyle = rgb(deckC);
             for (let x = 0; x < W; x++) {
-                const b = depth + 1.6 * Math.sin((x - deckOffset) * 0.27) + 1.2 * Math.sin((x - deckOffset * 0.6) * 0.11 + 1);
+                const b = edge(x);
                 if (b > 0) ctx.fillRect(x, 0, 1, Math.round(b));
             }
             ctx.fillStyle = rgb(mul(deckC, 0.85));
             for (let x = 0; x < W; x++) {
-                const b = depth + 1.6 * Math.sin((x - deckOffset) * 0.27) + 1.2 * Math.sin((x - deckOffset * 0.6) * 0.11 + 1);
+                const b = edge(x);
                 if (b > 1) ctx.fillRect(x, Math.round(b) - 1, 1, 1);
             }
         }
@@ -709,6 +876,7 @@
 
         renderTerrain(env);
         ctx.drawImage(tCanvas, 0, 0);
+        drawTrees(env);
 
         // Birds
         if (birds.length) {
@@ -726,8 +894,7 @@
 
         // Fog bands
         if (cur.fog > 0.03) {
-            const fogC = rgb(mul([200, 204, 210], 0.35 + 0.65 * pal.light));
-            ctx.fillStyle = fogC;
+            ctx.fillStyle = rgb(mul([200, 204, 210], 0.35 + 0.65 * pal.light));
             ctx.globalAlpha = cur.fog * 0.25;
             ctx.fillRect(0, 0, W, H);
             for (let i = 0; i < 4; i++) {
@@ -740,6 +907,12 @@
                 }
             }
             ctx.globalAlpha = 1;
+        }
+
+        // Wind streaks
+        for (const s of streaks) {
+            ctx.fillStyle = rgba([255, 255, 255], 0.22 * Math.min(1, s.life) * (0.4 + 0.6 * pal.light));
+            ctx.fillRect(Math.round(s.x), Math.round(s.y), s.len, 1);
         }
 
         // Precipitation
@@ -765,29 +938,105 @@
             for (const h of hail) ctx.fillRect(Math.round(h.x), Math.round(h.y), 1, 1);
         }
 
-        // Lightning
+        // Lightning. The full-screen flash is skipped when motion is reduced
+        // (flashing can be uncomfortable or trigger photosensitivity).
         if (bolt) {
             ctx.fillStyle = "rgb(255,255,225)";
             for (const p of bolt.pts) ctx.fillRect(p[0], p[1], 1, 1);
             ctx.fillStyle = "rgba(200,210,255,0.5)";
             for (const p of bolt.pts) { ctx.fillRect(p[0] - 1, p[1], 1, 1); ctx.fillRect(p[0] + 1, p[1], 1, 1); }
         }
-        if (flash > 0.01) {
+        if (flash > 0.01 && mode === "full") {
             ctx.fillStyle = `rgba(235,240,255,${(flash * 0.45).toFixed(2)})`;
             ctx.fillRect(0, 0, W, H);
         }
     }
 
-    function drawCelestial(tm, env) {
+    function drawAurora(strength) {
+        const stepY = 2;
+        for (let x = 0; x < W; x++) {
+            const wave = 0.5 + 0.5 * Math.sin(x * 0.09 + time * 0.35) * Math.sin(x * 0.031 - time * 0.21 + 1.3);
+            const I = wave * wave;
+            if (I < 0.04) continue;
+            const top = Math.round(H * 0.04 + (Math.sin(x * 0.045 + time * 0.25) + 1) * H * 0.05);
+            const len = Math.round(H * (0.16 + 0.14 * I));
+            for (let dy = 0; dy < len; dy += stepY) {
+                const f = dy / len; // 0 = top of the curtain, 1 = bottom
+                const c = f < 0.35 ? mix([170, 90, 230], [90, 220, 170], f / 0.35) : [80, 255, 160];
+                const fall = f < 0.8 ? 0.15 + 0.5 * f : (0.55 * (1 - f)) / 0.2;
+                ctx.fillStyle = rgba(c, strength * I * fall * 0.8);
+                ctx.fillRect(x, top + dy, 1, stepY);
+            }
+        }
+    }
+
+    function drawRainbow(sunX, alpha) {
+        const cols = [[255, 70, 70], [255, 150, 50], [255, 230, 70], [90, 210, 90], [70, 150, 255], [140, 90, 220]];
+        const cx = W - sunX;
+        const cy = Math.round(H * 0.98);
+        const R = Math.round(Math.min(W * 0.42, H * 0.8));
+        const bw = Math.max(1, Math.round(H / 80));
+        ctx.globalAlpha = 0.32 * alpha;
+        cols.forEach((c, k) => {
+            ctx.fillStyle = rgb(c);
+            for (let b = 0; b < bw; b++) {
+                const r = R - k * bw - b;
+                if (r <= 0) continue;
+                const steps = Math.ceil(Math.PI * r);
+                for (let i = 0; i <= steps; i++) {
+                    const ang = Math.PI + (Math.PI * i) / steps;
+                    ctx.fillRect(Math.round(cx + Math.cos(ang) * r), Math.round(cy + Math.sin(ang) * r), 1, 1);
+                }
+            }
+        });
+        ctx.globalAlpha = 1;
+    }
+
+    /** Draws sun and moon; returns the sun's position and visibility (or null). */
+    function drawCelestial(tm, pal) {
         const { m, sr, ss } = tm;
         const vis = clamp(1 - cur.cloud * 0.85 - cur.fog * 0.5, 0.06, 1);
         const arcTop = Math.max(2, Math.round(H * 0.08));
         const arcBottom = Math.round(H * 0.62);
+        let sunInfo = null;
+
+        // Moon: real position from the location and time (rises, sets, can be up by day).
+        const loc = location();
+        const mp = AS.moonPosition(tm.ms, loc.lat, loc.lon);
+        if (mp.altitude > -0.15) {
+            let fx;
+            if (loc.lat >= 0) fx = 0.5 + (mp.azimuth / Math.PI) * 0.8;
+            else {
+                let a = mp.azimuth + Math.PI;
+                if (a > Math.PI) a -= 2 * Math.PI;
+                fx = 0.5 - (a / Math.PI) * 0.8;
+            }
+            const x = Math.round(W * clamp(fx, 0.04, 0.96));
+            const y = Math.round(arcBottom - clamp((mp.altitude / (Math.PI / 2)) * 1.7, -0.4, 1) * (arcBottom - arcTop));
+            const r = Math.max(3, Math.round(Math.min(W, H) * 0.065));
+            const ph = AS.moonIllumination(tm.ms).phase;
+            const k = Math.cos(2 * Math.PI * ph);
+            const flip = loc.lat < 0 ? -1 : 1; // the lit side is mirrored south of the equator
+            ctx.globalAlpha = vis * (1 - pal.light * 0.55);
+            for (let dy = -r; dy <= r; dy++) {
+                for (let dx = -r; dx <= r; dx++) {
+                    const nx = ((dx + 0.5) / r) * flip, ny = (dy + 0.5) / r;
+                    if (nx * nx + ny * ny > 1) continue;
+                    const w = Math.sqrt(1 - ny * ny);
+                    const isLit = ph < 0.5 ? nx > k * w : nx < -k * w;
+                    if (isLit) ctx.fillStyle = (dx + dy) % 5 === 0 && Math.abs(dx) < r - 1 ? "rgb(206,206,190)" : "rgb(236,236,214)";
+                    else ctx.fillStyle = "rgba(70,76,96,0.55)";
+                    ctx.fillRect(x + dx, y + dy, 1, 1);
+                }
+            }
+            ctx.globalAlpha = 1;
+        }
+
+        // Sun on an arc from sunrise (left) to sunset (right).
         const pos = (p) => ({
             x: Math.round(W * 0.1 + p * W * 0.8),
             y: Math.round(arcBottom - Math.sin(Math.PI * clamp(p, -0.2, 1.2)) * (arcBottom - arcTop)),
         });
-
         const p = (m - sr) / (ss - sr);
         if (p > -0.15 && p < 1.15) {
             const { x, y } = pos(p);
@@ -809,38 +1058,23 @@
             ctx.fillRect(x0, y0, Math.max(1, s >> 2), 1);
             ctx.fillRect(x0, y0, 1, Math.max(1, s >> 2));
             ctx.globalAlpha = 1;
+            if (p > 0.03 && p < 0.97) sunInfo = { x, y, vis };
         }
-
-        const nightLen = 1440 - (ss - sr);
-        const q = (((m - ss + 1440) % 1440)) / nightLen;
-        if (q <= 1.1) {
-            const { x, y } = pos(q);
-            const r = Math.max(3, Math.round(Math.min(W, H) * 0.065));
-            const ph = moonPhase();
-            const k = Math.cos(2 * Math.PI * ph);
-            ctx.globalAlpha = vis;
-            for (let dy = -r; dy <= r; dy++) {
-                for (let dx = -r; dx <= r; dx++) {
-                    const nx = (dx + 0.5) / r, ny = (dy + 0.5) / r;
-                    if (nx * nx + ny * ny > 1) continue;
-                    const w = Math.sqrt(1 - ny * ny);
-                    const lit = ph < 0.5 ? nx > k * w : nx < -k * w;
-                    if (lit) ctx.fillStyle = (dx + dy) % 5 === 0 && Math.abs(dx) < r - 1 ? "rgb(206,206,190)" : "rgb(236,236,214)";
-                    else ctx.fillStyle = "rgba(70,76,96,0.55)";
-                    ctx.fillRect(x + dx, y + dy, 1, 1);
-                }
-            }
-            ctx.globalAlpha = 1;
-        }
+        return sunInfo;
     }
 
     // ---------- sizing ----------
+    function resetParticles() {
+        drops = []; flakes = []; hail = []; splashes = []; streaks = [];
+        initialized = false;
+        updatePrecip(0);
+        initialized = true;
+    }
+
     function resize() {
         PS = clamp(settings.pixelSize || 3, 2, 6);
-        const cw = document.body.clientWidth;
-        const ch = document.body.clientHeight;
-        const nW = Math.max(0, Math.ceil(cw / PS));
-        const nH = Math.max(0, Math.ceil(ch / PS));
+        const nW = Math.max(0, Math.ceil(document.body.clientWidth / PS));
+        const nH = Math.max(0, Math.ceil(document.body.clientHeight / PS));
         if (nW === W && nH === H) return;
         W = nW;
         H = nH;
@@ -851,10 +1085,8 @@
         if (W > 0 && H > 0) {
             genTerrain();
             populateClouds();
-            drops = []; flakes = []; hail = []; splashes = [];
-            initialized = false;
-            updatePrecip(0);
-            initialized = true;
+            resetParticles();
+            if (motionMode() === "still") settle();
             drawNow();
         }
     }
@@ -865,19 +1097,132 @@
     const PRETTY = {
         clear: "Clear", "mainly-clear": "Mainly clear", "partly-cloudy": "Partly cloudy", overcast: "Overcast",
         fog: "Fog", drizzle: "Drizzle", "light-rain": "Light rain", rain: "Rain", "heavy-rain": "Heavy rain",
-        "light-snow": "Light snow", snow: "Snow", "heavy-snow": "Heavy snow", thunderstorm: "Thunderstorm", hail: "Hail",
+        "light-snow": "Light snow", snow: "Snow", "heavy-snow": "Heavy snow", thunderstorm: "Thunderstorm",
+        hail: "Hail", rainbow: "Rainbow", aurora: "Northern lights",
     };
+
+    const iconCache = {};
+    /** 10x10 pixel-art forecast icon as a data URL (allowed by the CSP's img-src). */
+    function iconUrl(kind, isDay) {
+        const key = kind + (isDay ? "d" : "n");
+        if (iconCache[key]) return iconCache[key];
+        const c = document.createElement("canvas");
+        c.width = c.height = 10;
+        const g = c.getContext("2d");
+        const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+        const sun = (x, y, s) => { R(x - 1, y - 1, s + 2, s + 2, "#b8860b"); R(x, y, s, s, "#ffd640"); };
+        const moon = (x, y) => { R(x + 1, y, 3, 1, "#eee8c8"); R(x, y + 1, 2, 3, "#eee8c8"); R(x + 1, y + 4, 3, 1, "#eee8c8"); };
+        const cloud = (y, col, sh) => { R(3, y, 3, 1, col); R(2, y + 1, 6, 1, col); R(1, y + 2, 8, 1, col); R(1, y + 3, 8, 1, sh); };
+        switch (kind) {
+            case "clear": isDay ? sun(3, 3, 4) : moon(3, 2); break;
+            case "partly": isDay ? sun(5, 1, 3) : moon(5, 0); cloud(4, "#f2f4f8", "#b8c0cc"); break;
+            case "cloud": cloud(3, "#d8dce4", "#9aa2b0"); break;
+            case "fog": R(1, 3, 8, 1, "#c8ccd4"); R(2, 5, 7, 1, "#b0b6c0"); R(1, 7, 8, 1, "#c8ccd4"); break;
+            case "rain": cloud(1, "#b8bec8", "#808894"); R(2, 6, 1, 2, "#7ab4ff"); R(5, 7, 1, 2, "#7ab4ff"); R(7, 6, 1, 2, "#7ab4ff"); break;
+            case "snow": cloud(1, "#d8dce4", "#9aa2b0"); R(2, 6, 1, 1, "#fff"); R(4, 7, 1, 1, "#fff"); R(6, 6, 1, 1, "#fff"); R(7, 8, 1, 1, "#fff"); break;
+            case "thunder": cloud(1, "#7c8290", "#5a606c"); R(5, 5, 2, 1, "#ffe14a"); R(4, 6, 2, 1, "#ffe14a"); R(5, 7, 1, 2, "#ffe14a"); break;
+        }
+        iconCache[key] = c.toDataURL();
+        return iconCache[key];
+    }
+
+    function el(tag, cls, text) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+    }
+
+    function forecastCell(label, code, isDay, main, sub) {
+        const cell = el("div", "cell");
+        cell.appendChild(el("span", "t", label));
+        const img = el("img");
+        img.src = iconUrl(SH.iconKind(code), isDay);
+        img.alt = SH.describeCode(code);
+        img.title = SH.describeCode(code);
+        cell.appendChild(img);
+        cell.appendChild(el("b", null, main));
+        if (sub) cell.appendChild(el("i", null, sub));
+        return cell;
+    }
+
+    function buildDetails() {
+        const det = $("details");
+        det.textContent = "";
+        if (!data) return;
+        const off = utcOffsetMs();
+        const hm = (s) => (s ? String(s).slice(11, 16) : "–");
+        const hmMs = (ms) => (ms ? new Date(ms + off).toISOString().slice(11, 16) : "–");
+        const loc = location();
+        const tm = timeState();
+        const mt = AS.moonTimes(tm.dayStart, loc.lat, loc.lon);
+        const phase = AS.phaseName(AS.moonIllumination(Date.now()).phase);
+        const moonText = mt.alwaysUp ? "up all day" : mt.alwaysDown ? "down all day" : `${hmMs(mt.rise)} ↑  ${hmMs(mt.set)} ↓`;
+
+        const rows = [
+            ["Feels like", `${Math.round(data.feels)}${data.units}`],
+            ["High / Low", data.tMax != null ? `${Math.round(data.tMax)}° / ${Math.round(data.tMin)}°` : "–"],
+            ["Humidity", `${data.humidity}%`],
+            ["Wind", `${Math.round(data.windSpeed)} km/h ${COMPASS[Math.round((data.windDir || 0) / 45) % 8]}`],
+            ["Clouds", `${data.cloudCover}%`],
+        ];
+        if (data.uv != null) {
+            const max = data.uvMax != null ? ` (max ${Math.round(data.uvMax)})` : "";
+            rows.push(["UV", `${Math.round(data.uv)} · ${SH.uvCategory(data.uv)}${max}`]);
+        }
+        if (data.aqi != null) rows.push(["Air", `${Math.round(data.aqi)} AQI · ${SH.aqiCategory(data.aqi)}`]);
+        rows.push(["Sun", `${hm(data.sunrise)} ↑  ${hm(data.sunset)} ↓`]);
+        rows.push(["Moon", `${moonText} · ${phase}`]);
+        if (data.aurora > 0) {
+            const kp = data.kp != null ? `Kp ${data.kp.toFixed(1)} · ` : "";
+            rows.push(["Aurora", `${kp}${data.aurora > 0.6 ? "likely" : data.aurora > 0.25 ? "possible" : "faint chance"}`]);
+        }
+        const age = SH.formatAge(Date.now() - data.fetchedAt);
+        rows.push(["Updated", offline ? `📴 offline · ${age}` : age === "just now" ? age : age.replace(" old", " ago")]);
+
+        const grid = el("div", "grid");
+        for (const [k, v] of rows) {
+            grid.appendChild(el("span", "k", k));
+            grid.appendChild(el("b", "v", v));
+        }
+        det.appendChild(grid);
+
+        if (data.hours && data.hours.length) {
+            det.appendChild(el("div", "fc-title", "Next hours"));
+            const fc = el("div", "fc");
+            for (const h of data.hours) {
+                const pop = h.pop != null && h.pop >= 10 ? `${h.pop}%` : "";
+                fc.appendChild(forecastCell(h.time, h.code, h.isDay, `${Math.round(h.temp)}°`, pop));
+            }
+            det.appendChild(fc);
+        }
+        if (data.days && data.days.length) {
+            det.appendChild(el("div", "fc-title", "Next days"));
+            const fc = el("div", "fc");
+            const names = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+            for (const d of data.days) {
+                const day = names[new Date(d.date + "T12:00:00Z").getUTCDay()];
+                fc.appendChild(forecastCell(day, d.code, true, `${Math.round(d.max)}°`, `${Math.round(d.min)}°`));
+            }
+            det.appendChild(fc);
+        }
+    }
 
     function updateOverlay() {
         const info = $("info");
-        const forced = settings.forceWeather && settings.forceWeather !== "auto";
         document.body.classList.toggle("theme-sky", settings.sky === "theme");
         if (data && settings.showInfo) {
             info.classList.remove("hidden");
             $("temp").textContent = `${Math.round(data.temp)}${data.units}`;
-            $("desc").textContent = forced ? `${PRETTY[currentType] || currentType} (preview)` : data.description;
+            $("desc").textContent = isForced()
+                ? `${PRETTY[currentType] || currentType} (preview)`
+                : data.description || SH.describeCode(data.code);
             const loc = data.location || {};
-            $("place").textContent = [loc.name, loc.country].filter(Boolean).join(", ");
+            const place = [loc.name, loc.country].filter(Boolean).join(", ");
+            $("place").textContent = loc.approx ? `${place} (approx.)` : place;
+            $("place").title = loc.approx
+                ? "Approximate: detected from your IP address (a VPN moves it). Click to set an exact location."
+                : "Click to set a location";
         } else {
             info.classList.add("hidden");
         }
@@ -892,47 +1237,45 @@
         } else if (loading) {
             msg.textContent = "Updating…";
             msg.className = "msg subtle";
+        } else if (offline && data) {
+            msg.textContent = `📴 offline · ${SH.formatAge(Date.now() - data.fetchedAt)}`;
+            msg.className = "msg subtle";
         } else {
             msg.className = "msg hidden";
         }
 
-        const det = $("details");
-        if (data) {
-            const ago = Math.max(0, Math.round((Date.now() - data.fetchedAt) / 60000));
-            const hm = (s) => (s ? String(s).slice(11, 16) : "–");
-            det.innerHTML = "";
-            const rows = [
-                ["Feels like", `${Math.round(data.feels)}${data.units}`],
-                ["High / Low", data.tMax != null ? `${Math.round(data.tMax)}° / ${Math.round(data.tMin)}°` : "–"],
-                ["Humidity", `${data.humidity}%`],
-                ["Wind", `${Math.round(data.windSpeed)} km/h ${COMPASS[Math.round((data.windDir || 0) / 45) % 8]}`],
-                ["Clouds", `${data.cloudCover}%`],
-                ["Sun", `${hm(data.sunrise)} ↑  ${hm(data.sunset)} ↓`],
-                ["Updated", ago === 0 ? "just now" : `${ago} min ago`],
-            ];
-            for (const [k, v] of rows) {
-                const row = document.createElement("div");
-                const a = document.createElement("span"); a.textContent = k;
-                const b = document.createElement("b"); b.textContent = v;
-                row.append(a, b);
-                det.appendChild(row);
-            }
-        }
+        if (!$("details").classList.contains("hidden")) buildDetails();
     }
 
-    document.body.addEventListener("mouseenter", () => { if (data) $("details").classList.remove("hidden"); });
-    document.body.addEventListener("mouseleave", () => $("details").classList.add("hidden"));
-    $("msg").addEventListener("click", () => { if (errorMsg) vscode.postMessage({ type: "refresh" }); });
+    // Details open while hovering the info block (or the panel itself).
+    let hideTimer = null;
+    function showDetails() {
+        if (!data) return;
+        clearTimeout(hideTimer);
+        buildDetails();
+        $("details").classList.remove("hidden");
+    }
+    function hideDetailsSoon() {
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => $("details").classList.add("hidden"), 250);
+    }
+    for (const id of ["info", "details"]) {
+        $(id).addEventListener("mouseenter", showDetails);
+        $(id).addEventListener("mouseleave", hideDetailsSoon);
+    }
+    $("msg").addEventListener("click", () => { if (errorMsg || offline) vscode.postMessage({ type: "refresh" }); });
     $("place").addEventListener("click", () => vscode.postMessage({ type: "setLocation" }));
     canvas.addEventListener("dblclick", () => vscode.postMessage({ type: "refresh" }));
+    if (reduceMq && reduceMq.addEventListener) reduceMq.addEventListener("change", () => { last = -1; });
 
     // ---------- messages ----------
     window.addEventListener("message", (e) => {
         const m = e.data;
         if (!m || m.type !== "state") return;
-        const prevPS = settings.pixelSize;
+        const prev = settings;
         settings = { ...settings, ...m.settings };
         loading = m.loading;
+        offline = !!m.offline;
         errorMsg = m.error || null;
         const newData = m.data;
         const newSeed = newData ? `${newData.location.lat.toFixed(2)},${newData.location.lon.toFixed(2)}` : "";
@@ -945,10 +1288,18 @@
             Object.assign(cur, target);
             if (target.snow > 0.05 || (data && tempC() < -2)) snowCover = Math.max(snowCover, 0.5);
         }
-        if (prevPS !== settings.pixelSize) { W = 0; H = 0; resize(); }
+        if (prev.pixelSize !== settings.pixelSize) { W = 0; H = 0; resize(); }
         if (newSeed && newSeed !== seedKey) {
             seedKey = newSeed;
             if (W > 0) { genTerrain(); populateClouds(); }
+        }
+        if (prev.motion !== settings.motion) last = -1;
+        if (motionMode() === "still") {
+            // Jump straight to the new weather in the frozen frame.
+            Object.assign(cur, target);
+            populateClouds();
+            resetParticles();
+            settle();
         }
         terrainKey = "";
         updateOverlay();

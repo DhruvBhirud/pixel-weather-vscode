@@ -1,0 +1,73 @@
+# Release on a version tag (e.g. v1.1.0):
+#   1. run the tests and check the tag matches package.json
+#   2. build the .vsix with vsce and attach it to a GitHub Release
+#   3. publish to the VS Code Marketplace (if the VSCE_PAT secret is set)
+#   4. publish to Open VSX (if the OVSX_PAT secret is set)
+# Running it by hand (workflow_dispatch) only builds the .vsix as an artifact.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # needed to create the GitHub Release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Check the tag matches package.json
+        if: env.IS_TAG == 'true'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+
+      - name: Package with vsce
+        run: npx --yes @vscode/vsce@3 package --no-dependencies
+
+      - name: Upload the .vsix
+        uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: "*.vsix"
+          if-no-files-found: error
+
+      - name: GitHub Release
+        if: env.IS_TAG == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: "*.vsix"
+          generate_release_notes: true
+
+      - name: Publish to the VS Code Marketplace
+        if: env.IS_TAG == 'true' && env.VSCE_PAT != ''
+        run: npx --yes @vscode/vsce@3 publish --packagePath *.vsix --pat "$VSCE_PAT"
+
+      - name: Publish to Open VSX
+        if: env.IS_TAG == 'true' && env.OVSX_PAT != ''
+        run: npx --yes ovsx@0 publish *.vsix --pat "$OVSX_PAT"
+
+      - name: Note skipped stores
+        if: env.IS_TAG == 'true' && (env.VSCE_PAT == '' || env.OVSX_PAT == '')
+        run: |
+          [ -z "$VSCE_PAT" ] && echo "::notice::VSCE_PAT secret not set: skipped the VS Code Marketplace"
+          [ -z "$OVSX_PAT" ] && echo "::notice::OVSX_PAT secret not set: skipped Open VSX"
+          true

@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -194,6 +194,35 @@
           "default": "realistic",
           "description": "Sky style."
         },
+        "pixelWeather.season": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "spring",
+            "summer",
+            "autumn",
+            "winter"
+          ],
+          "default": "auto",
+          "markdownDescription": "Season shown in the landscape (hill colours, trees, flowers, fallen leaves). `auto` uses today's date and the location's hemisphere; the tropics stay green."
+        },
+        "pixelWeather.motion": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "full",
+            "reduced",
+            "still"
+          ],
+          "enumDescriptions": [
+            "Follow the operating system's reduce-motion setting.",
+            "Full animation at 30 fps.",
+            "10 fps, fewer particles and no full-screen lightning flash.",
+            "A still picture, redrawn twice a minute."
+          ],
+          "default": "auto",
+          "description": "How much the scene animates. Lower settings save battery and help if motion or flashing bothers you."
+        },
         "pixelWeather.showInfo": {
           "type": "boolean",
           "default": true,
@@ -218,7 +247,9 @@
             "snow",
             "heavy-snow",
             "thunderstorm",
-            "hail"
+            "hail",
+            "rainbow",
+            "aurora"
           ],
           "default": "auto",
           "description": "Override the real weather with a fixed type (\"auto\" = real weather)."
@@ -237,5 +268,8 @@
         }
       }
     }
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\""
   }
 }

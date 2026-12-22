@@ -36,6 +36,8 @@ body {
 }
 
 .info {
+    z-index: 3;
+    cursor: default;
     top: 6px;
     right: 8px;
     text-align: right;
@@ -71,32 +73,79 @@ body {
 }
 
 .details {
-    left: 6px;
-    bottom: 6px;
+    top: 42px;
+    right: 6px;
+    max-height: calc(100% - 50px);
+    overflow-y: auto;
     font-size: 10px;
-    background: rgba(0, 0, 0, 0.55);
+    background: rgba(12, 14, 20, 0.9);
     border: 1px solid rgba(255, 255, 255, 0.15);
-    padding: 4px 6px;
-    min-width: 150px;
+    padding: 5px 7px;
+    min-width: 170px;
     text-shadow: none;
     color: #eee;
+    z-index: 2;
 }
 
 .theme-sky .details {
-    background: var(--vscode-editorHoverWidget-background, rgba(0, 0, 0, 0.6));
+    background: var(--vscode-editorHoverWidget-background, rgba(12, 14, 20, 0.9));
     border-color: var(--vscode-editorHoverWidget-border, rgba(255, 255, 255, 0.15));
     color: var(--vscode-editorHoverWidget-foreground, #eee);
     text-shadow: none;
 }
 
-.details div {
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
+.details .grid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 10px;
+    row-gap: 1px;
 }
 
-.details span {
+.details .k {
+    opacity: 0.7;
+}
+
+.details .v {
+    font-weight: 600;
+    text-align: right;
+}
+
+.details .fc-title {
+    margin-top: 6px;
+    margin-bottom: 2px;
+    opacity: 0.7;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding-top: 4px;
+}
+
+.details .fc {
+    display: flex;
+    gap: 4px;
+}
+
+.details .cell {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 26px;
+    line-height: 1.25;
+}
+
+.details .cell img {
+    width: 20px;
+    height: 20px;
+    image-rendering: pixelated;
+    margin: 1px 0;
+}
+
+.details .cell .t {
     opacity: 0.75;
+}
+
+.details .cell i {
+    font-style: normal;
+    opacity: 0.7;
 }
 
 .msg {

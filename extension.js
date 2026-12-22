@@ -5,9 +5,12 @@
 // the secondary sidebar or the bottom panel (next to Terminal).
 
 const vscode = require("vscode");
+const S = require("./media/shared.js");
 
 const VIEW_ID = "pixelWeather.scene";
 const UA = { "User-Agent": "pixel-weather-vscode" };
+const IP_CACHE_MS = 3 * 60 * 60 * 1000; // re-detect the IP location at most every 3 h
+const RETRY_MS = 2 * 60 * 1000; // retry this soon after a failed refresh
 
 /** Small fetch wrapper with timeout and JSON parsing. */
 async function getJson(url, timeoutMs = 10000) {
@@ -22,7 +25,11 @@ async function getJson(url, timeoutMs = 10000) {
     }
 }
 
-/** Resolve the user's location from their public IP, trying several free services. */
+/**
+ * Resolve the user's location from their public IP, trying several free
+ * services. The result is city-level at best (and wrong behind a VPN), so it is
+ * flagged `approx` and shown as such.
+ */
 async function detectLocation() {
     const providers = [
         async () => {
@@ -49,7 +56,7 @@ async function detectLocation() {
     for (const p of providers) {
         try {
             const loc = await p();
-            if (Number.isFinite(loc.lat) && Number.isFinite(loc.lon)) return loc;
+            if (Number.isFinite(loc.lat) && Number.isFinite(loc.lon)) return { ...loc, approx: true };
         } catch (e) {
             lastErr = e;
         }
@@ -59,35 +66,19 @@ async function detectLocation() {
 
 /** Resolve a typed location: "lat,lon" or a place name via Open-Meteo geocoding. */
 async function geocode(query) {
-    const m = query.trim().match(/^(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)$/);
-    if (m) {
-        const lat = parseFloat(m[1]);
-        const lon = parseFloat(m[2]);
-        return { lat, lon, name: `${lat.toFixed(2)}, ${lon.toFixed(2)}`, country: "" };
+    const coords = S.parseCoords(query);
+    if (coords) {
+        return { ...coords, name: `${coords.lat.toFixed(2)}, ${coords.lon.toFixed(2)}`, country: "" };
     }
-    // "Paris, France" -> search "Paris", prefer a result matching "France".
-    const [place, ...rest] = query.split(",").map((s) => s.trim());
-    const hint = rest.join(" ").toLowerCase();
+    const { place, hint } = S.splitPlaceQuery(query);
+    if (!place) throw new Error("Empty location");
     const url =
         "https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=" +
         encodeURIComponent(place);
     const j = await getJson(url);
-    const results = j.results || [];
-    if (!results.length) throw new Error(`Location "${query}" not found`);
-    const pick =
-        (hint &&
-            results.find((r) =>
-                [r.country, r.country_code, r.admin1, r.admin2]
-                    .filter(Boolean)
-                    .some((v) => v.toLowerCase().includes(hint))
-            )) ||
-        results[0];
-    return {
-        lat: pick.latitude,
-        lon: pick.longitude,
-        name: pick.name,
-        country: pick.country || "",
-    };
+    const pick = S.pickGeocodeResult(j.results, hint);
+    if (!pick) throw new Error(`Location "${query}" not found`);
+    return { lat: pick.latitude, lon: pick.longitude, name: pick.name, country: pick.country || "" };
 }
 
 async function fetchWeather(loc, units) {
@@ -95,28 +86,23 @@ async function fetchWeather(loc, units) {
         latitude: String(loc.lat),
         longitude: String(loc.lon),
         current: [
-            "temperature_2m",
-            "apparent_temperature",
-            "relative_humidity_2m",
-            "is_day",
-            "precipitation",
-            "rain",
-            "showers",
-            "snowfall",
-            "weather_code",
-            "cloud_cover",
-            "wind_speed_10m",
-            "wind_direction_10m",
-            "visibility",
+            "temperature_2m", "apparent_temperature", "relative_humidity_2m", "is_day",
+            "precipitation", "rain", "showers", "snowfall", "weather_code", "cloud_cover",
+            "wind_speed_10m", "wind_direction_10m", "visibility", "uv_index",
         ].join(","),
-        daily: "sunrise,sunset,temperature_2m_max,temperature_2m_min",
+        hourly: "temperature_2m,weather_code,precipitation_probability,precipitation,is_day",
+        daily: "weather_code,sunrise,sunset,temperature_2m_max,temperature_2m_min,uv_index_max",
         timezone: "auto",
-        forecast_days: "1",
+        forecast_days: "4",
+        past_hours: "3",
+        forecast_hours: "8",
         wind_speed_unit: "kmh",
         temperature_unit: units === "fahrenheit" ? "fahrenheit" : "celsius",
     });
     const j = await getJson(`https://api.open-meteo.com/v1/forecast?${params}`);
     const c = j.current;
+    const d = j.daily || {};
+    const first = (arr) => (arr && arr.length ? arr[0] : null);
     return {
         location: loc,
         units: units === "fahrenheit" ? "°F" : "°C",
@@ -128,50 +114,55 @@ async function fetchWeather(loc, units) {
         rain: (c.rain || 0) + (c.showers || 0),
         snowfall: c.snowfall || 0,
         code: c.weather_code,
+        description: S.describeCode(c.weather_code),
         cloudCover: c.cloud_cover,
         windSpeed: c.wind_speed_10m,
         windDir: c.wind_direction_10m,
         visibility: c.visibility,
+        uv: c.uv_index,
+        uvMax: first(d.uv_index_max),
         utcOffset: j.utc_offset_seconds || 0,
         localTime: c.time, // ISO, local to the location
-        sunrise: j.daily && j.daily.sunrise ? j.daily.sunrise[0] : null,
-        sunset: j.daily && j.daily.sunset ? j.daily.sunset[0] : null,
-        tMax: j.daily && j.daily.temperature_2m_max ? j.daily.temperature_2m_max[0] : null,
-        tMin: j.daily && j.daily.temperature_2m_min ? j.daily.temperature_2m_min[0] : null,
+        sunrise: first(d.sunrise),
+        sunset: first(d.sunset),
+        tMax: first(d.temperature_2m_max),
+        tMin: first(d.temperature_2m_min),
+        recentRain: S.rainedRecently(j.hourly, c.time),
+        hours: S.nextHours(j.hourly, c.time, 6),
+        days: S.nextDays(d, 3),
         fetchedAt: Date.now(),
     };
 }
 
-const WMO = {
-    0: "Clear sky",
-    1: "Mainly clear",
-    2: "Partly cloudy",
-    3: "Overcast",
-    45: "Fog",
-    48: "Rime fog",
-    51: "Light drizzle",
-    53: "Drizzle",
-    55: "Dense drizzle",
-    56: "Freezing drizzle",
-    57: "Freezing drizzle",
-    61: "Light rain",
-    63: "Rain",
-    65: "Heavy rain",
-    66: "Freezing rain",
-    67: "Freezing rain",
-    71: "Light snow",
-    73: "Snow",
-    75: "Heavy snow",
-    77: "Snow grains",
-    80: "Rain showers",
-    81: "Rain showers",
-    82: "Violent showers",
-    85: "Snow showers",
-    86: "Heavy snow showers",
-    95: "Thunderstorm",
-    96: "Thunderstorm, hail",
-    99: "Thunderstorm, hail",
-};
+/**
+ * Optional extras; each fails quietly so the scene never breaks because of them.
+ * They get a shorter timeout so a slow service (NOAA can take 10 s+) does not
+ * hold up the weather itself.
+ */
+async function fetchExtras(loc) {
+    const EXTRA_TIMEOUT = 6000;
+    const aq = getJson(
+        "https://air-quality-api.open-meteo.com/v1/air-quality?current=us_aqi,pm2_5" +
+            `&latitude=${loc.lat}&longitude=${loc.lon}`,
+        EXTRA_TIMEOUT
+    ).then((j) => j.current || {});
+    // Space weather only matters where auroras can happen.
+    const kp =
+        Math.abs(loc.lat) >= 45
+            ? getJson("https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json", EXTRA_TIMEOUT).then(
+                  S.parseKp
+              )
+            : Promise.resolve(null);
+    const [aqR, kpR] = await Promise.allSettled([aq, kp]);
+    const air = aqR.status === "fulfilled" ? aqR.value : {};
+    const kpVal = kpR.status === "fulfilled" ? kpR.value : null;
+    return {
+        aqi: Number.isFinite(air.us_aqi) ? air.us_aqi : null,
+        pm25: Number.isFinite(air.pm2_5) ? air.pm2_5 : null,
+        kp: kpVal,
+        aurora: S.auroraStrength(loc.lat, kpVal),
+    };
+}
 
 function iconFor(code, isDay) {
     if (code >= 95) return "⛈️";
@@ -183,14 +174,21 @@ function iconFor(code, isDay) {
     return isDay ? "☀️" : "🌙";
 }
 
+const PREVIEW_TYPES = [
+    "auto", "clear", "partly-cloudy", "overcast", "fog", "drizzle", "rain", "heavy-rain",
+    "snow", "heavy-snow", "thunderstorm", "hail", "rainbow", "aurora",
+];
+
 class WeatherProvider {
     constructor(context) {
         this.context = context;
         this.view = undefined;
         this.data = context.globalState.get("pixelWeather.lastData");
         this.error = undefined;
+        this.offline = false;
         this.loading = false;
         this.timer = undefined;
+        this.retryTimer = undefined;
         this.preview = undefined; // temporary preview weather, not persisted
         this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
         this.status.command = "pixelWeather.focus";
@@ -236,10 +234,20 @@ class WeatherProvider {
         this.timer = setInterval(() => this.refresh(), mins * 60 * 1000);
     }
 
-    async refresh(userInitiated = false) {
+    /** IP location, cached for a few hours so every refresh does not hit the IP services. */
+    async autoLocation(force) {
+        const cached = this.context.globalState.get("pixelWeather.ipLoc");
+        if (!force && cached && Date.now() - cached.at < IP_CACHE_MS) return cached.loc;
+        const loc = await detectLocation();
+        await this.context.globalState.update("pixelWeather.ipLoc", { loc, at: Date.now() });
+        return loc;
+    }
+
+    async refresh(userInitiated = false, { redetect = false } = {}) {
         if (this.loading) return;
         this.loading = true;
         this.error = undefined;
+        clearTimeout(this.retryTimer);
         this.post();
         try {
             const cfg = this.cfg();
@@ -250,13 +258,25 @@ class WeatherProvider {
                 loc = cached && cached.query === query ? cached.loc : await geocode(query);
                 await this.context.globalState.update("pixelWeather.geo", { query, loc });
             } else {
-                loc = await detectLocation();
+                loc = await this.autoLocation(redetect);
             }
-            this.data = await fetchWeather(loc, cfg.get("units", "celsius"));
+            const [weather, extras] = await Promise.all([
+                fetchWeather(loc, cfg.get("units", "celsius")),
+                fetchExtras(loc),
+            ]);
+            this.data = { ...weather, ...extras };
+            this.offline = false;
             await this.context.globalState.update("pixelWeather.lastData", this.data);
         } catch (e) {
-            this.error = e && e.message ? e.message : String(e);
-            if (userInitiated) vscode.window.showWarningMessage(`Pixel Weather: ${this.error}`);
+            const msg = e && e.message ? e.message : String(e);
+            if (this.data) {
+                // Offline mode: keep showing the last weather, marked with its age.
+                this.offline = true;
+            } else {
+                this.error = msg;
+            }
+            if (userInitiated) vscode.window.showWarningMessage(`Pixel Weather: ${msg}`);
+            this.retryTimer = setTimeout(() => this.refresh(), RETRY_MS);
         } finally {
             this.loading = false;
             this.post();
@@ -271,6 +291,8 @@ class WeatherProvider {
             forceWeather: this.preview || cfg.get("forceWeather", "auto"),
             forceTime: cfg.get("forceTime", "auto"),
             sky: cfg.get("sky", "realistic"),
+            motion: cfg.get("motion", "auto"),
+            season: cfg.get("season", "auto"),
         };
     }
 
@@ -280,13 +302,15 @@ class WeatherProvider {
         const d = this.data;
         this.view.webview.postMessage({
             type: "state",
-            data: d ? { ...d, description: WMO[d.code] || "Unknown" } : null,
+            data: d || null,
             error: this.error,
+            offline: this.offline,
             loading: this.loading,
             settings: this.settings(),
         });
         if (d) {
-            this.view.description = `${Math.round(d.temp)}${d.units} · ${d.location.name || ""}`;
+            const approx = d.location.approx ? " (approx.)" : "";
+            this.view.description = `${Math.round(d.temp)}${d.units} · ${d.location.name || ""}${approx}`;
         }
     }
 
@@ -296,21 +320,24 @@ class WeatherProvider {
             this.status.hide();
             return;
         }
-        const desc = WMO[d.code] || "";
-        this.status.text = `${iconFor(d.code, d.isDay)} ${Math.round(d.temp)}${d.units}`;
-        const md = new vscode.MarkdownString(
-            `**${d.location.name || "Unknown"}**${d.location.country ? ", " + d.location.country : ""}\n\n` +
-                `${desc} · ${Math.round(d.temp)}${d.units} (feels ${Math.round(d.feels)}${d.units})\n\n` +
-                `Humidity ${d.humidity}% · Wind ${Math.round(d.windSpeed)} km/h · Clouds ${d.cloudCover}%`
-        );
-        this.status.tooltip = md;
+        const desc = S.describeCode(d.code);
+        this.status.text = `${iconFor(d.code, d.isDay)} ${Math.round(d.temp)}${d.units}${this.offline ? " 📴" : ""}`;
+        const place =
+            `**${d.location.name || "Unknown"}**${d.location.country ? ", " + d.location.country : ""}` +
+            (d.location.approx ? " _(approximate, from your IP address)_" : "");
+        const lines = [
+            place,
+            `${desc} · ${Math.round(d.temp)}${d.units} (feels ${Math.round(d.feels)}${d.units})`,
+            `Humidity ${d.humidity}% · Wind ${Math.round(d.windSpeed)} km/h · Clouds ${d.cloudCover}%`,
+        ];
+        if (this.offline) lines.push(`📴 Offline: showing weather that is ${S.formatAge(Date.now() - d.fetchedAt)}`);
+        this.status.tooltip = new vscode.MarkdownString(lines.join("\n\n"));
         this.status.show();
     }
 
     html(webview) {
         const media = vscode.Uri.joinPath(this.context.extensionUri, "media");
-        const script = webview.asWebviewUri(vscode.Uri.joinPath(media, "scene.js"));
-        const style = webview.asWebviewUri(vscode.Uri.joinPath(media, "scene.css"));
+        const src = (f) => webview.asWebviewUri(vscode.Uri.joinPath(media, f));
         const nonce = [...Array(32)].map(() => Math.random().toString(36)[2]).join("");
         return `<!DOCTYPE html>
 <html lang="en">
@@ -318,18 +345,20 @@ class WeatherProvider {
 <meta charset="UTF-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="stylesheet" href="${style}">
+<link rel="stylesheet" href="${src("scene.css")}">
 <title>Pixel Weather</title>
 </head>
 <body>
 <canvas id="scene"></canvas>
 <div id="info" class="info hidden">
   <div class="row1"><span id="temp"></span><span id="desc"></span></div>
-  <div class="row2" id="place"></div>
+  <div class="row2" id="place" title="Click to set a location"></div>
 </div>
 <div id="details" class="details hidden"></div>
 <div id="msg" class="msg hidden"></div>
-<script nonce="${nonce}" src="${script}"></script>
+<script nonce="${nonce}" src="${src("shared.js")}"></script>
+<script nonce="${nonce}" src="${src("astro.js")}"></script>
+<script nonce="${nonce}" src="${src("scene.js")}"></script>
 </body>
 </html>`;
     }
@@ -393,26 +422,18 @@ function activate(context) {
     });
 
     reg("pixelWeather.useCurrentLocation", async () => {
-        await provider.cfg().update("location", "", vscode.ConfigurationTarget.Global);
+        const current = (provider.cfg().get("location") || "").trim();
+        if (current) {
+            await provider.cfg().update("location", "", vscode.ConfigurationTarget.Global);
+        }
+        // Always re-detect: the network (or VPN) may have changed since the cached lookup.
+        await context.globalState.update("pixelWeather.ipLoc", undefined);
+        if (!current) provider.refresh(true, { redetect: true });
     });
 
     reg("pixelWeather.previewWeather", async () => {
-        const types = [
-            "auto",
-            "clear",
-            "partly-cloudy",
-            "overcast",
-            "fog",
-            "drizzle",
-            "rain",
-            "heavy-rain",
-            "snow",
-            "heavy-snow",
-            "thunderstorm",
-            "hail",
-        ];
         const pick = await vscode.window.showQuickPick(
-            types.map((t) => ({
+            PREVIEW_TYPES.map((t) => ({
                 label: t === "auto" ? "$(globe) Real weather" : t,
                 value: t,
                 description: t === "auto" ? "back to live data" : "temporary preview",
@@ -443,7 +464,12 @@ function activate(context) {
             if (e.affectsConfiguration("pixelWeather.refreshMinutes")) provider.schedule();
             provider.post();
         }),
-        { dispose: () => clearInterval(provider.timer) }
+        {
+            dispose: () => {
+                clearInterval(provider.timer);
+                clearTimeout(provider.retryTimer);
+            },
+        }
     );
 
     provider.schedule();
@@ -453,4 +479,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, _test: { geocode, fetchWeather, fetchExtras, detectLocation } };
