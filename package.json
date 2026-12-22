@@ -3,7 +3,18 @@
   "displayName": "Pixel Weather",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
   "version": "1.0.0",
-  "publisher": "local-dev",
+  "publisher": "DhruvBhirud",
+  "author": {
+    "name": "DhruvBhirud"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/DhruvBhirud/pixel-weather-vscode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/DhruvBhirud/pixel-weather-vscode/issues"
+  },
+  "homepage": "https://github.com/DhruvBhirud/pixel-weather-vscode#readme",
   "license": "MIT",
   "icon": "media/icon.png",
   "engines": {
