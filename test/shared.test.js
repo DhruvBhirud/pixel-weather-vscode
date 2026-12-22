@@ -151,6 +151,39 @@ test("auroraStrength grows with latitude and Kp", () => {
     }
 });
 
+test("auroraLevel turns strong Kp into a storm level above 1", () => {
+    assert.equal(S.auroraLevel(0, 9), 0);
+    assert.equal(S.auroraLevel(0.8, 2), 0.8, "quiet night stays normal");
+    assert.equal(S.auroraLevel(1, 9), 2, "Kp 9 doubles it");
+    assert.ok(S.auroraLevel(1, 7) > 1 && S.auroraLevel(1, 7) < 2);
+    assert.equal(S.auroraLevel(0.5, null), 0.5, "no Kp, no storm");
+});
+
+test("normalizePokemonName handles the awkward names", () => {
+    assert.equal(S.normalizePokemonName("Pikachu"), "pikachu");
+    assert.equal(S.normalizePokemonName("  Mr. Mime "), "mr-mime");
+    assert.equal(S.normalizePokemonName("Farfetch'd"), "farfetchd");
+    assert.equal(S.normalizePokemonName("Nidoran♀"), "nidoran-f");
+    assert.equal(S.normalizePokemonName("Nidoran♂"), "nidoran-m");
+    assert.equal(S.normalizePokemonName("Flabébé"), "flabebe");
+    assert.equal(S.normalizePokemonName("Type: Null"), "type-null");
+    assert.equal(S.normalizePokemonName("tapu koko"), "tapu-koko");
+    assert.equal(S.normalizePokemonName("25"), "25");
+    assert.equal(S.normalizePokemonName("<script>"), "");
+    assert.equal(S.normalizePokemonName(""), "");
+    assert.equal(S.normalizePokemonName(null), "");
+});
+
+test("pokemonSpriteUrls lists animated sprites first, then the static one", () => {
+    const urls = S.pokemonSpriteUrls(25, false);
+    assert.equal(urls.length, 3);
+    assert.ok(urls[0].endsWith("/black-white/animated/25.gif"));
+    assert.ok(urls[1].endsWith("/other/showdown/25.gif"));
+    assert.ok(urls[2].endsWith("/sprites/pokemon/25.png"));
+    for (const u of urls) assert.ok(u.startsWith("https://raw.githubusercontent.com/PokeAPI/sprites/"));
+    assert.ok(S.pokemonSpriteUrls(25, true).every((u) => u.includes("/shiny/25.")));
+});
+
 test("formatAge", () => {
     assert.equal(S.formatAge(10 * 1000), "just now");
     assert.equal(S.formatAge(5 * 60000), "5 min old");

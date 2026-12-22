@@ -175,3 +175,55 @@ body {
 .hidden {
     display: none !important;
 }
+
+/* Interaction: the scene can be clicked and swiped. */
+#scene {
+    cursor: pointer;
+    touch-action: none;
+}
+
+#scene.dragging {
+    cursor: grabbing;
+}
+
+/* Pokémon companions sit on top of the canvas, under the info overlay. */
+.pets {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.pet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    image-rendering: pixelated;
+    pointer-events: auto;
+    cursor: grab;
+    transform-origin: center;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.pet.held {
+    cursor: grabbing;
+    filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45));
+}
+
+.pet.sleeping {
+    filter: brightness(0.8);
+}
+
+.pet-bubble {
+    position: absolute;
+    left: 0;
+    top: 0;
+    font: bold 11px var(--vscode-editor-font-family, monospace);
+    color: #fff;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+    opacity: 0;
+    white-space: nowrap;
+}

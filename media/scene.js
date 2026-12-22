@@ -86,7 +86,8 @@
         hail: { cloud: 1, gloom: 0.85, rain: 0.35, hail: 0.8, thunder: 0.5 },
         // Preview-only types.
         rainbow: { cloud: 0.3, rainbow: 1 },
-        aurora: { cloud: 0.05, aurora: 1 },
+        aurora: { cloud: 0.05, aurora: 1 }, // a normal display
+        "aurora-storm": { cloud: 0.03, aurora: 2 }, // a strong geomagnetic storm
     };
     const PRECIP_OR_FOG = new Set(["fog", "drizzle", "light-rain", "rain", "heavy-rain",
         "light-snow", "snow", "heavy-snow", "thunderstorm", "hail", "overcast"]);
@@ -113,7 +114,7 @@
             if (t.snow > 0 && data.snowfall > 0) t.snow = clamp(Math.max(t.snow, data.snowfall / 3), 0, 1);
             // Sun after rain -> rainbow (still needs the sun up; checked when drawing).
             t.rainbow = data.recentRain && RAINBOW_OK.has(type) ? 1 : 0;
-            t.aurora = data.aurora || 0;
+            t.aurora = SH.auroraLevel(data.aurora || 0, data.kp);
         }
         // Signed horizontal wind (km/h): meteorological direction is where it blows FROM.
         if (data) {
@@ -176,7 +177,7 @@
         }
         let ft = settings.forceTime;
         // Previews that only make sense at a certain time pick it themselves.
-        if (ft === "auto" && settings.forceWeather === "aurora") ft = "night";
+        if (ft === "auto" && String(settings.forceWeather).startsWith("aurora")) ft = "night";
         if (ft === "auto" && settings.forceWeather === "rainbow") ft = "day";
         let m;
         switch (ft) {
@@ -302,14 +303,50 @@
         const scale = clamp(H / 60, 0.7, 1.6);
         for (let x = 2 + Math.floor(rnd() * 6); x < W - 2; x += 4 + Math.floor(rnd() * 10)) {
             if (rnd() < 0.75) {
-                trees.push({ x, h: Math.round(lerp(3, 6, rnd()) * scale), pine: rnd() < 0.5, ph: rnd() * 6.28, k: rnd() });
+                trees.push({ x, h: Math.round(lerp(3, 6, rnd()) * scale), pine: rnd() < 0.5, ph: rnd() * 6.28, k: rnd(), shake: 0 });
             }
         }
         accents = [];
         for (let x = 0; x < W; x++) {
             if (rnd() < 0.35) accents.push({ x, dy: Math.floor(rnd() * 2), k: rnd(), c: rnd() });
         }
+        snowClear = new Float32Array(W);
+        fogClear = new Float32Array(W);
         terrainKey = "";
+    }
+
+    // ---------- interaction state ----------
+    // 0..1 per column: how much ground snow / fog the user (or a pet) has swept away.
+    let snowClear = new Float32Array(0);
+    let fogClear = new Float32Array(0);
+    let snowClearVer = 0; // bumps when snowClear changes, so the cached terrain redraws
+    // Pointer in art pixels; velocity in art px/s (smoothed, decays when still).
+    const pointer = { x: -1, y: -1, vx: 0, vy: 0, active: false, down: false, t: 0 };
+    let bits = []; // leaves, petals, sparkles, splashes and puffs from interactions
+    let showers = []; // short local showers from clicked clouds
+    let lastSun = null;
+    let lastMoon = null;
+
+    function clearSnowAt(x, r, amount) {
+        if (!snowClear.length || snowCover < 0.05) return;
+        let changed = false;
+        for (let i = Math.max(0, Math.floor(x - r)); i <= Math.min(W - 1, Math.ceil(x + r)); i++) {
+            const v = Math.min(1, snowClear[i] + amount * (1 - Math.abs(i - x) / (r + 1)));
+            if (v - snowClear[i] > 0.01) { snowClear[i] = v; changed = true; }
+        }
+        if (changed) snowClearVer++;
+    }
+
+    function spawnBits(x, y, n, colors, o) {
+        for (let i = 0; i < n && bits.length < 600; i++) {
+            const life = (o.life || 1) * rand(0.7, 1.2);
+            bits.push({
+                x: x + rand(-1, 1), y: y + rand(-1, 1),
+                vx: rand(-o.sp, o.sp), vy: rand(-(o.up || 0), (o.sp || 0) * 0.3),
+                g: o.g || 0, drag: o.drag || 0.5, sway: o.sway || 0, ph: rand(0, 6.28),
+                life, max: life, c: colors[Math.floor(Math.random() * colors.length)], land: !!o.land,
+            });
+        }
     }
 
     const tCanvas = document.createElement("canvas");
@@ -319,7 +356,7 @@
     function renderTerrain(env) {
         const key = [W, H, Math.round(env.light * 40), Math.round(snowCover * 30), Math.round(env.gloomAmt * 10),
             Math.round(cur.fog * 10), env.skyBot.map((v) => v >> 3).join("."), env.tint.map((v) => v >> 3).join("."),
-            env.season].join("|");
+            env.season, snowClearVer].join("|");
         if (key === terrainKey) return;
         terrainKey = key;
         tCanvas.width = W;
@@ -349,8 +386,10 @@
                 snowShade: rgb(mul(prep(ly.snow, ly.aerial * 0.6, ly.fog), 0.86)),
             };
             const hs = ly.h;
-            const groundSnow = ly.cap === Infinity ? Math.round(snowCover * 3) : 0;
+            const isHills = ly.cap === Infinity;
             for (let x = 0; x < W; x++) {
+                // Ground snow on the hills, minus what has been swept away.
+                const groundSnow = isHills ? Math.round(snowCover * 3 * (1 - (snowClear[x] || 0))) : 0;
                 const h = hs[x];
                 if (h <= 0) continue;
                 const top = H - h;
@@ -371,10 +410,11 @@
             }
         }
         // Flowers / fallen leaves on the hills, hidden under snow.
-        if (S.accents.length && snowCover < 0.4) {
+        if (S.accents.length) {
             const accentCols = S.accents.map((c) => rgb(prep(c, 0, 0.22)));
             for (const a of accents) {
                 if (a.k >= S.rate) continue;
+                if (snowCover * (1 - (snowClear[a.x] || 0)) > 0.2) continue; // still under snow
                 tctx.fillStyle = accentCols[Math.floor(a.c * accentCols.length)];
                 tctx.fillRect(a.x, H - hills[a.x] + 1 + a.dy, 1, 1);
             }
@@ -394,7 +434,8 @@
         const snowy = snowCover > 0.35;
         for (const t of trees) {
             const base = H - hills[t.x];
-            const s = Math.round(Math.sin(time * (1.4 + wk * 0.04) + t.ph) * amp) + lean;
+            const shake = t.shake > 0.05 ? Math.round(Math.sin(time * 38 + t.ph) * 2 * t.shake) : 0;
+            const s = clamp(Math.round(Math.sin(time * (1.4 + wk * 0.04) + t.ph) * amp) + lean + shake, -2, 2);
             const trunkH = Math.max(1, Math.round(t.h * 0.35));
             const crownH = t.h - trunkH;
             const top = base - t.h;
@@ -481,7 +522,7 @@
         const maxY = Math.max(2, H * (near ? 0.3 : 0.38) - h);
         return {
             x, y: Math.round(rand(1, maxY)), w, h, rows, tops, near,
-            speed: near ? rand(1.4, 1.8) : rand(0.7, 1.0), alpha: 1, fading: false,
+            speed: near ? rand(1.4, 1.8) : rand(0.7, 1.0), alpha: 1, fading: false, vx: 0,
         };
     }
 
@@ -502,7 +543,8 @@
         const v = (0.8 + wkm * 0.11) * dir;
         deckOffset += v * dt;
         for (const c of clouds) {
-            c.x += v * c.speed * dt;
+            c.x += (v * c.speed + c.vx) * dt; // vx: a push from a swipe, fading out
+            c.vx *= Math.max(0, 1 - dt * 0.8);
             if (c.fading) c.alpha -= dt * 0.25;
         }
         clouds = clouds.filter((c) => c.alpha > 0 && c.x < W + 40 && c.x + c.w > -40);
@@ -561,16 +603,23 @@
             });
             if (drops.length > 2000) break;
         }
+        // Particles carry an extra push (vx, ey) from swipes that fades out; anything
+        // blown out of the scene is recycled at the top.
+        const decay = Math.max(0, 1 - dt * 1.5);
+        const blownAway = (p) => p.y < -H || p.x < -ext - 30 || p.x > W + ext + 30;
         for (let i = drops.length - 1; i >= 0; i--) {
             const d = drops[i];
-            d.y += d.vy * dt;
-            d.x += d.vy * slant * dt;
-            if (d.y >= surfaceAt(d.x)) {
-                if (Math.random() < 0.35) {
+            d.vx = (d.vx || 0) * decay;
+            d.ey = (d.ey || 0) * decay;
+            d.y += (d.vy + d.ey) * dt;
+            d.x += (d.vy * slant + d.vx) * dt;
+            const landed = d.y >= surfaceAt(d.x);
+            if (landed || blownAway(d)) {
+                if (landed && Math.random() < 0.35) {
                     splashes.push({ x: d.x, y: surfaceAt(d.x) - 1, vx: rand(-12, 12), vy: rand(-22, -10), life: 0.25 });
                 }
                 if (drops.length > rainWant) drops.splice(i, 1);
-                else { d.x = spawnX(); d.y = rand(-6, 0); }
+                else { d.x = spawnX(); d.y = rand(-6, 0); d.vx = 0; d.ey = 0; }
             }
         }
         for (let i = splashes.length - 1; i >= 0; i--) {
@@ -593,11 +642,13 @@
         }
         for (let i = flakes.length - 1; i >= 0; i--) {
             const f = flakes[i];
-            f.y += f.vy * dt;
-            f.x += (Math.sin(time * 1.6 + f.ph) * 4 + cur.wind * gust * 0.12) * dt;
-            if (f.y >= surfaceAt(f.x)) {
+            f.vx = (f.vx || 0) * decay;
+            f.ey = (f.ey || 0) * decay;
+            f.y += (f.vy + f.ey) * dt;
+            f.x += (Math.sin(time * 1.6 + f.ph) * 4 + cur.wind * gust * 0.12 + f.vx) * dt;
+            if (f.y >= surfaceAt(f.x) || blownAway(f)) {
                 if (flakes.length > snowWant) flakes.splice(i, 1);
-                else { f.x = spawnX(); f.y = rand(-4, 0); }
+                else { f.x = spawnX(); f.y = rand(-4, 0); f.vx = 0; f.ey = 0; }
             }
         }
 
@@ -609,14 +660,16 @@
         }
         for (let i = hail.length - 1; i >= 0; i--) {
             const h = hail[i];
+            h.vx = (h.vx || 0) * decay;
+            h.ey = (h.ey || 0) * decay;
             h.vy += (h.bounced ? 200 : 0) * dt;
-            h.y += h.vy * dt;
-            h.x += (h.vy > 0 ? h.vy * slant * 0.5 : 6) * dt;
+            h.y += (h.vy + h.ey) * dt;
+            h.x += ((h.vy > 0 ? h.vy * slant * 0.5 : 6) + h.vx) * dt;
             const s = surfaceAt(h.x);
-            if (!h.bounced && h.y >= s) { h.bounced = true; h.y = s - 1; h.vy = -h.vy * 0.25; }
-            else if (h.bounced && h.y >= s) {
+            if (!h.bounced && h.y >= s) { h.bounced = true; h.y = s - 1; h.vy = -h.vy * 0.25; h.ey = 0; }
+            else if ((h.bounced && h.y >= s) || blownAway(h)) {
                 if (hail.length > hailWant) hail.splice(i, 1);
-                else { h.x = spawnX(); h.y = rand(-6, 0); h.vy = rand(90, 120); h.bounced = false; }
+                else { h.x = spawnX(); h.y = rand(-6, 0); h.vy = rand(90, 120); h.bounced = false; h.vx = 0; h.ey = 0; }
             }
         }
 
@@ -643,10 +696,11 @@
     let nextStrike = 3;
     let secondFlash = -1;
 
-    function strike(deckBottom) {
+    function strike(deckBottom, atX) {
         flash = 1;
         secondFlash = 0.12;
-        let x = Math.floor(rand(W * 0.1, W * 0.9));
+        let x = atX != null ? clamp(Math.round(atX), 0, W - 1) : Math.floor(rand(W * 0.1, W * 0.9));
+        if (window.PW_PETS) window.PW_PETS.startle(x);
         let y = Math.max(1, Math.floor(deckBottom));
         const pts = [];
         const ground = (xx) => H - Math.max(front[clamp(xx, 0, W - 1)] || 0, hills[clamp(xx, 0, W - 1)] || 0);
@@ -667,6 +721,247 @@
         }
         bolt = { pts, life: 0.22 };
     }
+
+    // ---------- interaction ----------
+    /**
+     * A swipe is a gust: dragging blows rain, snow, hail and leaves out of the
+     * way, shoves clouds, opens holes in fog, sweeps snow off the ground, shakes
+     * trees and scares birds. Just moving the pointer gives a gentle breath that
+     * only nudges the particles and thins the fog.
+     */
+    function applyGust(dt) {
+        if (!pointer.active) return;
+        const sp = Math.hypot(pointer.vx, pointer.vy);
+        if (sp < 8) return;
+        const strength = pointer.down ? 1 : 0.35;
+        const R = Math.max(6, Math.min(W, H) * 0.28);
+        const k = strength * Math.min(1, dt * 12);
+        const near = (p) => {
+            const dx = p.x - pointer.x, dy = p.y - pointer.y;
+            const d2 = dx * dx + dy * dy;
+            return d2 > R * R ? 0 : (1 - Math.sqrt(d2) / R) * k;
+        };
+        for (const arr of [drops, flakes, hail]) {
+            for (const p of arr) {
+                const f = near(p);
+                if (!f) continue;
+                p.vx = (p.vx || 0) + pointer.vx * f * 0.9;
+                p.ey = (p.ey || 0) + pointer.vy * f * 0.9;
+            }
+        }
+        for (const arr of [splashes, bits]) {
+            for (const p of arr) {
+                const f = near(p);
+                if (!f) continue;
+                p.vx += pointer.vx * f * 0.9;
+                p.vy += pointer.vy * f * 0.9;
+                if (p.land && p.g === 0) p.g = 12; // a resting leaf lifts off again
+            }
+        }
+        for (let x = Math.max(0, Math.floor(pointer.x - R)); x < Math.min(W, pointer.x + R); x++) {
+            const f = (1 - Math.abs(x - pointer.x) / R) * k;
+            fogClear[x] = Math.min(1, fogClear[x] + f * (pointer.down ? 1.5 : 0.4));
+        }
+        if (!pointer.down) return;
+        for (const c of clouds) {
+            if (pointer.x > c.x - 4 && pointer.x < c.x + c.w + 4 && pointer.y > c.y - 4 && pointer.y < c.y + c.h + 4) {
+                c.vx = clamp(c.vx + pointer.vx * k * 0.5, -80, 80);
+            }
+        }
+        if (pointer.y > surfaceAt(pointer.x) - 6) clearSnowAt(pointer.x, R * 0.5, k * 1.5);
+        for (const t of trees) {
+            const d = Math.hypot(t.x - pointer.x, H - hills[t.x] - t.h / 2 - pointer.y);
+            if (d < R) t.shake = Math.max(t.shake, (1 - d / R) * 0.7);
+        }
+        scareBirds(pointer.x, pointer.y, R * 1.5);
+    }
+
+    function scareBirds(x, y, r) {
+        for (const b of birds) {
+            if (Math.hypot(b.x - x, b.y - y) < r && !b.scared) {
+                b.scared = true;
+                b.v = (b.x >= x ? 1 : -1) * Math.max(Math.abs(b.v) * 2.5, 25);
+                b.vy = -rand(15, 30);
+            }
+        }
+    }
+
+    function treeAt(x, y) {
+        return trees.find((t) => {
+            const base = H - hills[t.x];
+            return Math.abs(t.x - x) <= 2.5 && y >= base - t.h - 1 && y <= base;
+        });
+    }
+
+    function cloudAt(x, y) {
+        for (let i = clouds.length - 1; i >= 0; i--) {
+            const c = clouds[i];
+            const lx = Math.floor(x - c.x), ly = Math.floor(y - c.y);
+            if (lx < 0 || ly < 0 || lx >= c.w || ly >= c.h) continue;
+            if (c.rows[ly].some(([a, b]) => lx >= a && lx < b)) return c;
+        }
+        return null;
+    }
+
+    function shakeTree(t) {
+        t.shake = 1;
+        const S = SEASONS[lastEnv ? lastEnv.season : "summer"] || SEASONS.summer;
+        const x = t.x, y = H - hills[t.x] - t.h + 1;
+        const leafOpts = { sp: 10, up: 6, g: 12, sway: 6, life: 6, drag: 0.8, land: true };
+        if (snowCover > 0.35) spawnBits(x, y, 6, [[240, 244, 250]], { sp: 8, up: 4, g: 30, life: 1.2 });
+        if (!S.trees) return; // bare winter tree
+        const seasonName = lastEnv ? lastEnv.season : "summer";
+        if (seasonName === "autumn") spawnBits(x, y, 9, [[214, 124, 42], [226, 182, 58], [186, 64, 44]], leafOpts);
+        else if (seasonName === "spring") spawnBits(x, y, 8, [[255, 186, 214], [250, 250, 250], [232, 170, 200]], leafOpts);
+        else spawnBits(x, y, 3, [[70, 132, 60], [54, 118, 56]], leafOpts);
+    }
+
+    function groundTap(x, y) {
+        const s = surfaceAt(x);
+        if (snowCover * (1 - (snowClear[Math.floor(x)] || 0)) > 0.15) {
+            spawnBits(x, s - 1, 10, [[244, 247, 252], [220, 228, 240]], { sp: 14, up: 18, g: 60, life: 1 });
+            clearSnowAt(x, 2, 1);
+        } else if (cur.rain > 0.05) {
+            spawnBits(x, s - 1, 10, [[176, 196, 226], [210, 225, 245]], { sp: 20, up: 35, g: 120, life: 0.6 });
+        } else {
+            const season = lastEnv ? lastEnv.season : "summer";
+            const cols = season === "autumn" ? [[214, 124, 42], [186, 64, 44]]
+                : season === "spring" ? [[255, 186, 214], [255, 236, 130], [120, 180, 90]]
+                : season === "winter" ? [[150, 140, 130], [120, 112, 104]]
+                : [[90, 150, 70], [120, 180, 90], [244, 222, 96]];
+            spawnBits(x, s - 1, 7, cols, { sp: 10, up: 20, g: 70, life: 0.9, land: true });
+        }
+    }
+
+    function sparkle(x, y, cols, n) {
+        spawnBits(x, y, n, cols, { sp: 30, up: 30, g: 0, life: 0.7, drag: 2 });
+    }
+
+    /** What a click does depends on what is under it. */
+    function handleClick(x, y) {
+        const env = lastEnv || { star: 0, light: 1 };
+        if (birds.some((b) => Math.hypot(b.x - x, b.y - y) < 5)) { scareBirds(x, y, 12); return; }
+        const t = treeAt(x, y);
+        if (t) { shakeTree(t); return; }
+        if (lastSun && Math.abs(x - lastSun.x) <= lastSun.r + 1 && Math.abs(y - lastSun.y) <= lastSun.r + 1) {
+            sparkle(lastSun.x, lastSun.y, [[255, 230, 120], [255, 250, 210], [255, 190, 80]], 18);
+            return;
+        }
+        const c = cloudAt(x, y);
+        if (c) {
+            // Squeeze the cloud: a short local shower (snow when it is cold), or a
+            // bolt from it when a storm is on.
+            if (cur.thunder > 0.3 || cur.gloom > 0.85) strike(c.y + c.h, x);
+            showers.push({ c, life: 2.5, snow: tempC() < 1 });
+            c.vx += rand(-6, 6);
+            return;
+        }
+        if (lastMoon && Math.hypot(x - lastMoon.x, y - lastMoon.y) <= lastMoon.r + 1) {
+            sparkle(lastMoon.x, lastMoon.y, [[236, 236, 214], [200, 210, 240]], 12);
+            return;
+        }
+        if (y >= surfaceAt(x) - 1) { groundTap(x, y); return; }
+        if (y < deckBottomY() && cur.cloud > 0.6) {
+            if (cur.thunder > 0.3) strike(deckBottomY(), x);
+            else showers.push({ x0: x - 6, x1: x + 6, y: deckBottomY(), life: 2, snow: tempC() < 1 });
+            return;
+        }
+        if (cur.thunder > 0.3) { strike(deckBottomY(), x); return; }
+        if (env.star > 0.5) {
+            // Wish upon a star: a shooting star from where you clicked.
+            shooting = { x, y, vx: -rand(40, 70) * (x < W / 2 ? -1 : 1), vy: rand(12, 22), life: 0.7 };
+            return;
+        }
+        // A daytime sky: a little flock takes off from there.
+        const dir = x < W / 2 ? 1 : -1;
+        for (let i = 0; i < 3; i++) birds.push({ x: x - dir * i * 4, y: y + i, v: dir * rand(14, 20), vy: -rand(4, 10), ph: rand(0, 6.28) });
+    }
+
+    function updateInteraction(dt) {
+        applyGust(dt);
+        pointer.vx *= Math.max(0, 1 - dt * 6);
+        pointer.vy *= Math.max(0, 1 - dt * 6);
+        for (const t of trees) t.shake = Math.max(0, t.shake - dt * 1.5);
+        // Swept fog drifts back; swept snow refills while it is snowing.
+        let refill = false;
+        for (let x = 0; x < W; x++) {
+            if (fogClear[x] > 0) fogClear[x] = Math.max(0, fogClear[x] - dt * 0.12);
+            if (snowClear[x] > 0 && cur.snow > 0.05) {
+                snowClear[x] = Math.max(0, snowClear[x] - dt * cur.snow * 0.08);
+                refill = true;
+            }
+        }
+        if (refill && Math.random() < dt * 3) snowClearVer++;
+        for (let i = bits.length - 1; i >= 0; i--) {
+            const b = bits[i];
+            b.vy += b.g * dt;
+            b.vx *= Math.max(0, 1 - dt * b.drag);
+            b.x += (b.vx + Math.sin(time * 3 + b.ph) * b.sway) * dt;
+            b.y += b.vy * dt;
+            b.life -= dt;
+            if (b.land && b.g > 0 && b.y >= surfaceAt(b.x) - 1) {
+                // Leaves and petals settle on the ground for a moment.
+                b.y = surfaceAt(b.x) - 1; b.vx = 0; b.vy = 0; b.g = 0; b.sway = 0;
+                b.life = Math.min(b.life, 2.5);
+            }
+            if (b.life <= 0 || b.y > H + 2) bits.splice(i, 1);
+        }
+        for (let i = showers.length - 1; i >= 0; i--) {
+            const s = showers[i];
+            s.life -= dt;
+            const x0 = s.c ? s.c.x + 2 : s.x0, x1 = s.c ? s.c.x + s.c.w - 2 : s.x1;
+            const y0 = s.c ? s.c.y + s.c.h : s.y;
+            const n = Math.round(dt * 60 * Math.max(1, (x1 - x0) / 10));
+            for (let j = 0; j < n; j++) {
+                if (s.snow) flakes.push({ x: rand(x0, x1), y: y0, vy: rand(6, 14), ph: rand(0, 6.28), sz: 1 });
+                else drops.push({ x: rand(x0, x1), y: y0, vy: rand(55, 80), len: 2 });
+            }
+            if (s.life <= 0 || (s.c && clouds.indexOf(s.c) < 0)) showers.splice(i, 1);
+        }
+    }
+
+    function toArt(e) {
+        const r = canvas.getBoundingClientRect();
+        return { x: (e.clientX - r.left) / PS, y: (e.clientY - r.top) / PS };
+    }
+    let press = null;
+    canvas.addEventListener("pointermove", (e) => {
+        const p = toArt(e);
+        const now = performance.now();
+        const dts = (now - pointer.t) / 1000;
+        if (pointer.active && dts > 0 && dts < 0.2) {
+            pointer.vx = lerp(pointer.vx, clamp((p.x - pointer.x) / dts, -400, 400), 0.5);
+            pointer.vy = lerp(pointer.vy, clamp((p.y - pointer.y) / dts, -400, 400), 0.5);
+        }
+        if (press) press.moved += Math.hypot(p.x - pointer.x, p.y - pointer.y);
+        pointer.x = p.x;
+        pointer.y = p.y;
+        pointer.t = now;
+        pointer.active = true;
+    });
+    canvas.addEventListener("pointerdown", (e) => {
+        if (e.button !== 0) return;
+        canvas.setPointerCapture(e.pointerId);
+        const p = toArt(e);
+        pointer.x = p.x; pointer.y = p.y; pointer.t = performance.now();
+        pointer.active = true;
+        pointer.down = true;
+        press = { x: p.x, y: p.y, t: performance.now(), moved: 0 };
+        canvas.classList.add("dragging");
+    });
+    const release = (e) => {
+        if (press && press.moved < 3 && performance.now() - press.t < 450) {
+            handleClick(press.x, press.y);
+            if (motionMode() === "still") drawNow();
+        }
+        press = null;
+        pointer.down = false;
+        canvas.classList.remove("dragging");
+        if (e && e.pointerId != null && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+    };
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
+    canvas.addEventListener("pointerleave", () => { if (!pointer.down) pointer.active = false; });
 
     // ---------- fauna / extras ----------
     let birds = [];
@@ -722,6 +1017,8 @@
 
         updateClouds(dt);
         updatePrecip(dt);
+        updateInteraction(dt);
+        if (window.PW_PETS) window.PW_PETS.tick(dt);
 
         // Lightning
         if (cur.thunder > 0.3) {
@@ -752,8 +1049,12 @@
                 birdTimer = rand(18, 45);
             }
         }
-        for (const b of birds) { b.x += b.v * dt; b.y += Math.sin(time * 2 + b.ph) * 0.05; }
-        birds = birds.filter((b) => b.x > -20 && b.x < W + 20);
+        for (const b of birds) {
+            b.x += b.v * dt;
+            b.y += Math.sin(time * 2 + b.ph) * 0.05 + (b.vy || 0) * dt;
+            if (b.vy) b.vy *= Math.max(0, 1 - dt * 0.8);
+        }
+        birds = birds.filter((b) => b.x > -20 && b.x < W + 20 && b.y > -10);
 
         // Shooting stars on clear nights.
         if (env && env.star > 0.7 && cur.cloud < 0.35) {
@@ -894,16 +1195,24 @@
 
         // Fog bands
         if (cur.fog > 0.03) {
+            // Fog thins where it has been swept (fogClear) and drifts back in.
+            const open = (x) => 1 - (fogClear[clamp(Math.floor(x), 0, W - 1)] || 0);
             ctx.fillStyle = rgb(mul([200, 204, 210], 0.35 + 0.65 * pal.light));
-            ctx.globalAlpha = cur.fog * 0.25;
-            ctx.fillRect(0, 0, W, H);
+            for (let x = 0; x < W; x += 4) {
+                ctx.globalAlpha = cur.fog * 0.25 * open(x + 2);
+                ctx.fillRect(x, 0, 4, H);
+            }
             for (let i = 0; i < 4; i++) {
                 const cy = H * (0.5 + i * 0.13) + Math.sin(time * 0.25 + i * 1.7) * 2;
                 const th = 2 + i;
-                for (let dy = -th; dy <= th; dy++) {
-                    ctx.globalAlpha = cur.fog * 0.35 * (1 - Math.abs(dy) / (th + 1));
-                    const off = Math.round(time * (2 + i) * windDir()) % 12;
-                    for (let x = -12 + off; x < W; x += 12) ctx.fillRect(x, Math.round(cy + dy), 9, 1);
+                const off = Math.round(time * (2 + i) * windDir()) % 12;
+                for (let x = -12 + off; x < W; x += 12) {
+                    const o = open(x + 4);
+                    if (o < 0.05) continue;
+                    for (let dy = -th; dy <= th; dy++) {
+                        ctx.globalAlpha = cur.fog * 0.35 * (1 - Math.abs(dy) / (th + 1)) * o;
+                        ctx.fillRect(x, Math.round(cy + dy), 9, 1);
+                    }
                 }
             }
             ctx.globalAlpha = 1;
@@ -938,6 +1247,13 @@
             for (const h of hail) ctx.fillRect(Math.round(h.x), Math.round(h.y), 1, 1);
         }
 
+        // Leaves, petals, sparkles and puffs from interactions.
+        const bitLight = 0.45 + 0.55 * pal.light;
+        for (const b of bits) {
+            ctx.fillStyle = rgba(mul(b.c, bitLight), Math.min(1, (b.life / b.max) * 2.5));
+            ctx.fillRect(Math.round(b.x), Math.round(b.y), 1, 1);
+        }
+
         // Lightning. The full-screen flash is skipped when motion is reduced
         // (flashing can be uncomfortable or trigger photosensitivity).
         if (bolt) {
@@ -950,22 +1266,52 @@
             ctx.fillStyle = `rgba(235,240,255,${(flash * 0.45).toFixed(2)})`;
             ctx.fillRect(0, 0, W, H);
         }
+
+        if (window.PW_PETS) window.PW_PETS.render();
     }
 
-    function drawAurora(strength) {
+    /**
+     * Aurora curtains. `level` 0..1 is a normal display; 1..2 is a geomagnetic
+     * storm: the curtains cover more of the sky, hang lower, move faster, gain red
+     * tops and a second band, and the horizon glows green. Moving the pointer
+     * over the sky makes the curtain under it flare.
+     */
+    function drawAurora(level) {
+        const A = Math.min(1, level);
+        const storm = clamp(level - 1, 0, 1);
+        const speed = 1 + storm * 1.2;
         const stepY = 2;
-        for (let x = 0; x < W; x++) {
-            const wave = 0.5 + 0.5 * Math.sin(x * 0.09 + time * 0.35) * Math.sin(x * 0.031 - time * 0.21 + 1.3);
-            const I = wave * wave;
-            if (I < 0.04) continue;
-            const top = Math.round(H * 0.04 + (Math.sin(x * 0.045 + time * 0.25) + 1) * H * 0.05);
-            const len = Math.round(H * (0.16 + 0.14 * I));
-            for (let dy = 0; dy < len; dy += stepY) {
-                const f = dy / len; // 0 = top of the curtain, 1 = bottom
-                const c = f < 0.35 ? mix([170, 90, 230], [90, 220, 170], f / 0.35) : [80, 255, 160];
-                const fall = f < 0.8 ? 0.15 + 0.5 * f : (0.55 * (1 - f)) / 0.2;
-                ctx.fillStyle = rgba(c, strength * I * fall * 0.8);
-                ctx.fillRect(x, top + dy, 1, stepY);
+        if (storm > 0.05) {
+            // Green glow along the horizon.
+            const gy = Math.round(H * 0.45);
+            for (let y = 0; y < H * 0.25; y += stepY) {
+                ctx.fillStyle = rgba([60, 220, 140], storm * 0.12 * (1 - y / (H * 0.25)));
+                ctx.fillRect(0, gy - y, W, stepY);
+            }
+        }
+        const bands = storm > 0.3 ? 2 : 1;
+        for (let band = 0; band < bands; band++) {
+            const ph = band * 2.1;
+            const bandA = band === 0 ? 1 : storm * 0.7;
+            for (let x = 0; x < W; x++) {
+                const wave = 0.5 + 0.5 * Math.sin(x * 0.09 + time * 0.35 * speed + ph) *
+                    Math.sin(x * 0.031 - time * 0.21 * speed + 1.3 + ph);
+                let I = Math.pow(wave, 2 - storm * 1.2);
+                if (pointer.active) {
+                    const d = Math.abs(x - pointer.x);
+                    if (d < 14) I = Math.min(1.4, I + (1 - d / 14) * 0.6);
+                }
+                if (I < 0.04) continue;
+                const top = Math.round(H * (0.04 - storm * 0.03) + (Math.sin(x * 0.045 + time * 0.25 * speed + ph) + 1) * H * 0.05 + band * H * 0.06);
+                const len = Math.round(H * (0.16 + 0.14 * I) * (1 + storm * 0.7));
+                for (let dy = 0; dy < len; dy += stepY) {
+                    const f = dy / len; // 0 = top of the curtain, 1 = bottom
+                    let c = f < 0.35 ? mix([170, 90, 230], [90, 220, 170], f / 0.35) : [80, 255, 160];
+                    if (storm > 0 && f < 0.3) c = mix(c, [255, 60, 90], storm * (1 - f / 0.3));
+                    const fall = f < 0.8 ? 0.15 + 0.5 * f : (0.55 * (1 - f)) / 0.2;
+                    ctx.fillStyle = rgba(c, A * bandA * I * fall * (0.8 + storm * 0.3));
+                    ctx.fillRect(x, top + dy, 1, stepY);
+                }
             }
         }
     }
@@ -999,6 +1345,8 @@
         const arcTop = Math.max(2, Math.round(H * 0.08));
         const arcBottom = Math.round(H * 0.62);
         let sunInfo = null;
+        lastSun = null;
+        lastMoon = null;
 
         // Moon: real position from the location and time (rises, sets, can be up by day).
         const loc = location();
@@ -1030,6 +1378,7 @@
                 }
             }
             ctx.globalAlpha = 1;
+            if (mp.altitude > 0) lastMoon = { x, y, r };
         }
 
         // Sun on an arc from sunrise (left) to sunset (right).
@@ -1059,13 +1408,14 @@
             ctx.fillRect(x0, y0, 1, Math.max(1, s >> 2));
             ctx.globalAlpha = 1;
             if (p > 0.03 && p < 0.97) sunInfo = { x, y, vis };
+            if (p > 0 && p < 1) lastSun = { x, y, r: (s >> 1) + 1 };
         }
         return sunInfo;
     }
 
     // ---------- sizing ----------
     function resetParticles() {
-        drops = []; flakes = []; hail = []; splashes = []; streaks = [];
+        drops = []; flakes = []; hail = []; splashes = []; streaks = []; bits = []; showers = [];
         initialized = false;
         updatePrecip(0);
         initialized = true;
@@ -1098,7 +1448,7 @@
         clear: "Clear", "mainly-clear": "Mainly clear", "partly-cloudy": "Partly cloudy", overcast: "Overcast",
         fog: "Fog", drizzle: "Drizzle", "light-rain": "Light rain", rain: "Rain", "heavy-rain": "Heavy rain",
         "light-snow": "Light snow", snow: "Snow", "heavy-snow": "Heavy snow", thunderstorm: "Thunderstorm",
-        hail: "Hail", rainbow: "Rainbow", aurora: "Northern lights",
+        hail: "Hail", rainbow: "Rainbow", aurora: "Northern lights", "aurora-storm": "Aurora storm",
     };
 
     const iconCache = {};
@@ -1265,7 +1615,6 @@
     }
     $("msg").addEventListener("click", () => { if (errorMsg || offline) vscode.postMessage({ type: "refresh" }); });
     $("place").addEventListener("click", () => vscode.postMessage({ type: "setLocation" }));
-    canvas.addEventListener("dblclick", () => vscode.postMessage({ type: "refresh" }));
     if (reduceMq && reduceMq.addEventListener) reduceMq.addEventListener("change", () => { last = -1; });
 
     // ---------- messages ----------
@@ -1302,9 +1651,24 @@
             settle();
         }
         terrainKey = "";
+        if (window.PW_PETS) window.PW_PETS.configure(m.pets || { enabled: false, party: [] });
         updateOverlay();
         drawNow();
     });
+
+    // Small API for pets.js (the Pokémon companions live in DOM elements on top).
+    window.PW_SCENE = {
+        size: () => ({ W, H, PS }),
+        groundAt: (x) => surfaceAt(x), // art-pixel y of the ground surface
+        env: () => ({
+            night: lastEnv ? lastEnv.star > 0.6 : false,
+            rain: cur.rain, snow: cur.snow, thunder: cur.thunder, wind: cur.wind * gust,
+            snowCover, hot: tempC() > 30,
+        }),
+        motion: () => motionMode(),
+        clearSnow: (x, r) => clearSnowAt(x, r, 0.6),
+        splash: (x) => groundTap(x, surfaceAt(x)),
+    };
 
     setInterval(updateOverlay, 30000);
     resize();

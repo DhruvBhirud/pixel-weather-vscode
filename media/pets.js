@@ -1,0 +1,221 @@
+// Pixel Weather — Pokémon companions.
+// Each pet is an <img> laid over the canvas, so animated GIF sprites from the
+// PokeAPI/sprites repository play natively. The scene loop drives them through
+// PW_PETS.tick / render, and they read the landscape and weather through
+// window.PW_SCENE. Sprites load at runtime from raw.githubusercontent.com; none
+// are bundled with the extension.
+(function () {
+    "use strict";
+
+    const layer = document.getElementById("pets");
+    const SH = window.PW_SHARED;
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const cap = (s) => s.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
+
+    let pets = [];
+    let cfg = { enabled: false, party: [], shiny: false, size: 1 };
+    let cfgKey = "";
+    let lastH = 0;
+
+    function scene() {
+        return window.PW_SCENE;
+    }
+
+    function configure(c) {
+        cfg = { enabled: !!c.enabled, party: c.party || [], shiny: !!c.shiny, size: c.size || 1 };
+        const key = JSON.stringify([cfg.enabled, cfg.party.map((p) => p.id), cfg.shiny, cfg.size]);
+        if (key === cfgKey) return;
+        cfgKey = key;
+        rebuild();
+    }
+
+    function rebuild() {
+        for (const p of pets) { p.el.remove(); p.bubble.remove(); }
+        pets = [];
+        if (!cfg.enabled || !scene()) return;
+        const { W } = scene().size();
+        const n = Math.min(6, cfg.party.length);
+        cfg.party.slice(0, 6).forEach((m, i) => pets.push(makePet(m, W * (0.12 + (0.76 * (i + 0.5)) / n))));
+    }
+
+    function makePet(m, x) {
+        const el = document.createElement("img");
+        el.className = "pet";
+        el.alt = cap(m.name);
+        el.title = `${cap(m.name)}: click to play, drag to move`;
+        el.draggable = false;
+        const bubble = document.createElement("div");
+        bubble.className = "pet-bubble";
+        const p = {
+            m, el, bubble, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
+            state: "idle", timer: rand(0.5, 2.5), lift: 0, vl: 0, nw: 0, nh: 0, w: 0, h: 0,
+            held: false, awake: 0, say: "", sayT: 0, dead: false, shiver: 0,
+        };
+        const urls = SH.pokemonSpriteUrls(m.id, cfg.shiny);
+        let ui = 0;
+        el.onerror = () => {
+            ui++;
+            if (ui < urls.length) el.src = urls[ui];
+            else { p.dead = true; el.remove(); bubble.remove(); }
+        };
+        el.onload = () => { p.nw = el.naturalWidth; p.nh = el.naturalHeight; sizePet(p); };
+        el.src = urls[0];
+        layer.append(el, bubble);
+        attachDrag(p);
+        return p;
+    }
+
+    /** Whole-number scaling keeps the pixel art crisp; shrink only if it would not fit. */
+    function sizePet(p) {
+        if (!p.nh) return;
+        const { H, PS } = scene().size();
+        const maxH = H * PS * 0.45;
+        let sc = Math.max(1, Math.round(cfg.size));
+        if (cfg.size < 1) sc = cfg.size;
+        if (p.nh * sc > maxH) sc = maxH / p.nh;
+        p.w = Math.round(p.nw * sc);
+        p.h = Math.round(p.nh * sc);
+        p.el.style.width = p.w + "px";
+        p.el.style.height = p.h + "px";
+    }
+
+    function say(p, text, secs) {
+        p.say = text;
+        p.sayT = secs;
+    }
+
+    function jump(p, power) {
+        if (p.lift > 0.5) return;
+        p.vl = power;
+    }
+
+    function attachDrag(p) {
+        let start = null;
+        p.el.addEventListener("pointerdown", (e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            p.el.setPointerCapture(e.pointerId);
+            start = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+        });
+        p.el.addEventListener("pointermove", (e) => {
+            if (!start) return;
+            start.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
+            if (start.moved < 4) return;
+            p.held = true;
+            p.el.classList.add("held");
+            const { PS } = scene().size();
+            p.x = e.clientX / PS;
+            const ground = scene().groundAt(p.x) * PS;
+            p.lift = Math.max(0, ground - e.clientY - p.h * 0.3);
+            p.vl = 0;
+        });
+        const end = (e) => {
+            if (!start) return;
+            if (!p.held && start.moved < 4) {
+                // A tap: a happy hop. It also wakes a sleeping pet for a while.
+                jump(p, 150);
+                say(p, "♥", 1.5);
+                p.awake = 30;
+                if (p.state === "sleep") p.state = "idle";
+            }
+            p.held = false;
+            p.el.classList.remove("held");
+            start = null;
+            if (e.pointerId != null && p.el.hasPointerCapture(e.pointerId)) p.el.releasePointerCapture(e.pointerId);
+        };
+        p.el.addEventListener("pointerup", end);
+        p.el.addEventListener("pointercancel", end);
+    }
+
+    /** Lightning nearby: everyone within range jumps. */
+    function startle(xArt) {
+        for (const p of pets) {
+            if (Math.abs(p.x - xArt) < 40 && !p.held) {
+                jump(p, 170);
+                say(p, "!", 1.2);
+                if (p.state === "sleep") p.state = "idle";
+                p.awake = Math.max(p.awake, 10);
+            }
+        }
+    }
+
+    function tick(dt) {
+        if (!pets.length || !scene()) return;
+        const S = scene();
+        const { W } = S.size();
+        const env = S.env();
+        for (const p of pets) {
+            if (p.dead || !p.nw) continue;
+            p.sayT = Math.max(0, p.sayT - dt);
+            p.awake = Math.max(0, p.awake - dt);
+            if (p.held) continue;
+
+            // Falling / hopping (lift is in CSS px above the ground).
+            if (p.lift > 0 || p.vl > 0) {
+                p.vl -= 420 * dt;
+                p.lift = Math.max(0, p.lift + p.vl * dt);
+                if (p.lift === 0) {
+                    if (p.vl < -200) S.splash(p.x); // a hard landing kicks up snow/water/leaves
+                    p.vl = 0;
+                }
+            }
+
+            // Night: nap, unless recently woken up.
+            if (env.night && p.awake <= 0 && p.state !== "sleep" && Math.random() < dt * 0.3) {
+                p.state = "sleep";
+            }
+            if (!env.night && p.state === "sleep") p.state = "idle";
+            if (p.state === "sleep") {
+                if (p.sayT <= 0) say(p, "z z", 2.5);
+                continue;
+            }
+
+            const hurry = env.rain > 0.3 || env.thunder > 0.3 ? 1.8 : 1;
+            const slow = env.snow > 0.3 || env.hot ? 0.65 : 1;
+            p.timer -= dt;
+            if (p.state === "idle") {
+                if (p.timer <= 0) {
+                    p.state = "walk";
+                    p.timer = rand(2, 6);
+                    if (Math.random() < 0.5) p.dir = -p.dir;
+                }
+                // Shiver in the snow now and then.
+                if (env.snow > 0.3 && Math.random() < dt * 0.4) p.shiver = 0.6;
+            } else if (p.state === "walk") {
+                p.x += p.dir * p.speed * hurry * slow * dt;
+                if (p.x < 3) { p.x = 3; p.dir = 1; }
+                if (p.x > W - 3) { p.x = W - 3; p.dir = -1; }
+                if (Math.random() < dt * 0.25) jump(p, rand(70, 110)); // an occasional bounce
+                if (env.snowCover > 0.1) S.clearSnow(p.x, 1.5); // leaves a path in the snow
+                if (p.timer <= 0) { p.state = "idle"; p.timer = rand(1, 4); }
+            }
+            p.shiver = Math.max(0, p.shiver - dt);
+        }
+    }
+
+    function render() {
+        if (!pets.length || !scene()) return;
+        const S = scene();
+        const { H, PS } = S.size();
+        if (H !== lastH) { lastH = H; for (const p of pets) sizePet(p); }
+        for (const p of pets) {
+            if (p.dead || !p.w) continue;
+            const ground = S.groundAt(p.x) * PS;
+            const jitter = p.shiver > 0 ? Math.round(Math.sin(performance.now() / 30) * 1.5) : 0;
+            const left = Math.round(p.x * PS - p.w / 2 + jitter);
+            const top = Math.round(ground - p.h - p.lift + 2);
+            // Front sprites face left, so flip them when walking right.
+            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${p.dir > 0 ? -1 : 1})`;
+            p.el.classList.toggle("sleeping", p.state === "sleep");
+            if (p.sayT > 0) {
+                p.bubble.textContent = p.say;
+                p.bubble.style.opacity = String(Math.min(1, p.sayT));
+                p.bubble.style.transform = `translate(${Math.round(p.x * PS + p.w * 0.2)}px, ${Math.round(top - 4 - (1 - Math.min(1, p.sayT)) * 6)}px)`;
+            } else {
+                p.bubble.style.opacity = "0";
+            }
+        }
+    }
+
+    window.PW_PETS = { configure, tick, render, startle };
+})();

@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.0
+
+- Northern lights now follow the live Kp index: stronger storms make taller, brighter
+  curtains, a second band and red tops. New `aurora-storm` preview next to `aurora`.
+- Interactive scene: drag to blow rain, snow and hail away, push clouds, clear fog and sweep
+  snow off the ground; click trees, clouds, the sun, the moon, the ground and the sky.
+- Pokémon mode (`pixelWeather.pokemon.*`): up to six Pokémon pets, with animated sprites from
+  PokeAPI/sprites, that react to the weather and can be clicked and carried. New commands:
+  Add a Pokémon Companion, Remove a Pokémon Companion, Toggle Pokémon Mode.
+- Double-clicking the scene no longer refreshes it; use the ⟳ button.
+
 ## 1.1.0
 
 - Forecast on hover: the next 6 hours and the next 3 days, with small pixel icons.

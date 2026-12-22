@@ -215,6 +215,44 @@
         return Math.max(0, Math.min(1, (a - (edge - 2)) / 8 + kp / 12));
     }
 
+    /**
+     * Aurora drawing level: 0..1 is a normal display, above 1 a geomagnetic storm
+     * (taller, faster curtains with red tops). Storms start around Kp 5.
+     */
+    function auroraLevel(strength, kp) {
+        if (!strength) return 0;
+        const storm = Number.isFinite(kp) ? Math.max(0, Math.min(1, (kp - 5) / 4)) : 0;
+        return strength * (1 + storm);
+    }
+
+    /**
+     * Turn what a user types ("Mr. Mime", "Farfetch'd", "Nidoran♀", "25") into a
+     * PokeAPI identifier ("mr-mime", "farfetchd", "nidoran-f", "25"). Returns ""
+     * when nothing usable is left.
+     */
+    function normalizePokemonName(input) {
+        let s = String(input == null ? "" : input).trim().toLowerCase();
+        s = s.replace(/♀/g, "-f").replace(/♂/g, "-m");
+        s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // Flabébé -> flabebe
+        s = s.replace(/['’.:]/g, "").replace(/[\s_]+/g, "-").replace(/-+/g, "-");
+        s = s.replace(/^-|-$/g, "");
+        return /^[a-z0-9-]+$/.test(s) ? s : "";
+    }
+
+    /**
+     * Sprite URLs from the PokeAPI/sprites repository, best first: Black/White
+     * animated GIF, Showdown animated GIF, then the static front sprite.
+     */
+    function pokemonSpriteUrls(id, shiny) {
+        const base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon";
+        const sh = shiny ? "shiny/" : "";
+        return [
+            `${base}/versions/generation-v/black-white/animated/${sh}${id}.gif`,
+            `${base}/other/showdown/${sh}${id}.gif`,
+            `${base}/${sh}${id}.png`,
+        ];
+    }
+
     function formatAge(ms) {
         const min = Math.max(0, Math.round(ms / 60000));
         if (min < 1) return "just now";
@@ -241,6 +279,9 @@
         seasonFor,
         parseKp,
         auroraStrength,
+        auroraLevel,
+        normalizePokemonName,
+        pokemonSpriteUrls,
         formatAge,
     };
 });

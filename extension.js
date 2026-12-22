@@ -176,8 +176,23 @@ function iconFor(code, isDay) {
 
 const PREVIEW_TYPES = [
     "auto", "clear", "partly-cloudy", "overcast", "fog", "drizzle", "rain", "heavy-rain",
-    "snow", "heavy-snow", "thunderstorm", "hail", "rainbow", "aurora",
+    "snow", "heavy-snow", "thunderstorm", "hail", "rainbow", "aurora", "aurora-storm",
 ];
+
+const MAX_PARTY = 6;
+
+/** Look up a Pokémon by name or number on PokeAPI; returns { id, name } or throws. */
+async function lookupPokemon(input) {
+    const key = S.normalizePokemonName(input);
+    if (!key) throw new Error(`"${input}" is not a valid Pokémon name or number`);
+    try {
+        const j = await getJson(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(key)}`, 15000);
+        return { id: j.id, name: j.name };
+    } catch (e) {
+        if (/HTTP 404/.test(e.message)) throw new Error(`No Pokémon called "${input}"`);
+        throw e;
+    }
+}
 
 class WeatherProvider {
     constructor(context) {
@@ -190,6 +205,7 @@ class WeatherProvider {
         this.timer = undefined;
         this.retryTimer = undefined;
         this.preview = undefined; // temporary preview weather, not persisted
+        this.party = []; // resolved Pokémon: [{ id, name }]
         this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
         this.status.command = "pixelWeather.focus";
         context.subscriptions.push(this.status);
@@ -283,6 +299,50 @@ class WeatherProvider {
         }
     }
 
+    /**
+     * Resolve the configured party (names or numbers) to PokeAPI ids. Lookups are
+     * cached in globalState so this only hits pokeapi.co for new names.
+     */
+    async resolveParty() {
+        const cfg = this.cfg();
+        if (!cfg.get("pokemon.enabled", false)) {
+            this.party = [];
+            return;
+        }
+        const names = (cfg.get("pokemon.party", []) || []).slice(0, MAX_PARTY);
+        const cache = { ...(this.context.globalState.get("pixelWeather.pokeIds") || {}) };
+        const out = [];
+        const failed = [];
+        for (const raw of names) {
+            const key = S.normalizePokemonName(raw);
+            if (!key) { failed.push(raw); continue; }
+            if (!cache[key]) {
+                try {
+                    cache[key] = await lookupPokemon(key);
+                } catch (e) {
+                    failed.push(raw);
+                    continue;
+                }
+            }
+            out.push(cache[key]);
+        }
+        await this.context.globalState.update("pixelWeather.pokeIds", cache);
+        this.party = out;
+        if (failed.length) {
+            vscode.window.showWarningMessage(`Pixel Weather: could not find ${failed.map((f) => `"${f}"`).join(", ")}`);
+        }
+    }
+
+    pets() {
+        const cfg = this.cfg();
+        return {
+            enabled: cfg.get("pokemon.enabled", false),
+            party: this.party,
+            shiny: cfg.get("pokemon.shiny", false),
+            size: cfg.get("pokemon.size", 1),
+        };
+    }
+
     settings() {
         const cfg = this.cfg();
         return {
@@ -307,6 +367,7 @@ class WeatherProvider {
             offline: this.offline,
             loading: this.loading,
             settings: this.settings(),
+            pets: this.pets(),
         });
         if (d) {
             const approx = d.location.approx ? " (approx.)" : "";
@@ -343,13 +404,14 @@ class WeatherProvider {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data:; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data: https://raw.githubusercontent.com; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${src("scene.css")}">
 <title>Pixel Weather</title>
 </head>
 <body>
 <canvas id="scene"></canvas>
+<div id="pets" class="pets"></div>
 <div id="info" class="info hidden">
   <div class="row1"><span id="temp"></span><span id="desc"></span></div>
   <div class="row2" id="place" title="Click to set a location"></div>
@@ -359,6 +421,7 @@ class WeatherProvider {
 <script nonce="${nonce}" src="${src("shared.js")}"></script>
 <script nonce="${nonce}" src="${src("astro.js")}"></script>
 <script nonce="${nonce}" src="${src("scene.js")}"></script>
+<script nonce="${nonce}" src="${src("pets.js")}"></script>
 </body>
 </html>`;
     }
@@ -445,6 +508,62 @@ function activate(context) {
         provider.post();
     });
 
+    const party = () => [...(provider.cfg().get("pokemon.party", []) || [])];
+    const savePokemon = async (list, enable) => {
+        const cfg = provider.cfg();
+        await cfg.update("pokemon.party", list, vscode.ConfigurationTarget.Global);
+        if (enable && !cfg.get("pokemon.enabled", false)) {
+            await cfg.update("pokemon.enabled", true, vscode.ConfigurationTarget.Global);
+        }
+        // The config listener resolves the party and updates the view.
+    };
+
+    reg("pixelWeather.addPokemon", async () => {
+        const list = party();
+        if (list.length >= MAX_PARTY) {
+            vscode.window.showWarningMessage(`Pixel Weather: the party is full (${MAX_PARTY}). Remove one first.`);
+            return;
+        }
+        const value = await vscode.window.showInputBox({
+            title: "Add a Pokémon companion",
+            prompt: 'Name or Pokédex number, e.g. "pikachu", "Mr. Mime", "133"',
+            ignoreFocusOut: true,
+        });
+        if (!value || !value.trim()) return;
+        try {
+            const mon = await vscode.window.withProgress(
+                { location: vscode.ProgressLocation.Notification, title: `Looking up ${value.trim()}…` },
+                () => lookupPokemon(value)
+            );
+            const cache = { ...(context.globalState.get("pixelWeather.pokeIds") || {}) };
+            cache[mon.name] = mon;
+            await context.globalState.update("pixelWeather.pokeIds", cache);
+            await savePokemon([...list, mon.name], true);
+        } catch (e) {
+            vscode.window.showErrorMessage(`Pixel Weather: ${e.message}`);
+        }
+    });
+
+    reg("pixelWeather.removePokemon", async () => {
+        const list = party();
+        if (!list.length) {
+            vscode.window.showInformationMessage("Pixel Weather: no Pokémon in the party yet.");
+            return;
+        }
+        const pick = await vscode.window.showQuickPick(
+            list.map((name, i) => ({ label: name, index: i })),
+            { title: "Remove a Pokémon companion" }
+        );
+        if (!pick) return;
+        list.splice(pick.index, 1);
+        await savePokemon(list, false);
+    });
+
+    reg("pixelWeather.togglePokemon", async () => {
+        const cfg = provider.cfg();
+        await cfg.update("pokemon.enabled", !cfg.get("pokemon.enabled", false), vscode.ConfigurationTarget.Global);
+    });
+
     reg("pixelWeather.moveView", () => pickMove());
     reg("pixelWeather.moveToPanel", () =>
         pickMove('pick "New Panel Entry" or an existing panel such as Terminal')
@@ -462,6 +581,10 @@ function activate(context) {
                 provider.refresh(true);
             }
             if (e.affectsConfiguration("pixelWeather.refreshMinutes")) provider.schedule();
+            if (e.affectsConfiguration("pixelWeather.pokemon")) {
+                provider.resolveParty().then(() => provider.post());
+                return;
+            }
             provider.post();
         }),
         {
@@ -474,6 +597,7 @@ function activate(context) {
 
     provider.schedule();
     provider.updateStatus();
+    provider.resolveParty().then(() => provider.post());
     if (provider.isStale()) provider.refresh();
 }
 
