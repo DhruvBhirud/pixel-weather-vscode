@@ -1,4 +1,4 @@
-# Pixel Weather
+# Pixel Weather Live
 
 A small, living pixel-art landscape for VS Code that shows the **real weather** where you are
 (or anywhere you choose).
@@ -66,6 +66,6 @@ You don't need Node for this:
 
 ```sh
 python tools/make_icon.py    # regenerate media/icon.png (optional)
-python tools/build_vsix.py   # -> pixel-weather-<version>.vsix
-code --install-extension pixel-weather-1.0.0.vsix
+python tools/build_vsix.py   # -> pixel-weather-live-<version>.vsix
+code --install-extension pixel-weather-live-1.0.0.vsix
 ```
