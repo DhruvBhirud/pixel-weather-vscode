@@ -1,0 +1,230 @@
+{
+  "name": "pixel-weather",
+  "displayName": "Pixel Weather",
+  "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
+  "version": "1.0.0",
+  "publisher": "local-dev",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "engines": {
+    "vscode": "^1.82.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "weather",
+    "pixel",
+    "pixel art",
+    "ambient",
+    "sidebar"
+  ],
+  "main": "./extension.js",
+  "extensionKind": [
+    "ui",
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "pixelWeather",
+          "title": "Pixel Weather",
+          "icon": "media/activity.svg"
+        }
+      ]
+    },
+    "views": {
+      "pixelWeather": [
+        {
+          "type": "webview",
+          "id": "pixelWeather.scene",
+          "name": "Scene",
+          "icon": "media/activity.svg",
+          "contextualTitle": "Pixel Weather"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "pixelWeather.refresh",
+        "title": "Refresh Weather",
+        "category": "Pixel Weather",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "pixelWeather.setLocation",
+        "title": "Set Location…",
+        "category": "Pixel Weather",
+        "icon": "$(location)"
+      },
+      {
+        "command": "pixelWeather.useCurrentLocation",
+        "title": "Use Current Location (auto-detect)",
+        "category": "Pixel Weather"
+      },
+      {
+        "command": "pixelWeather.previewWeather",
+        "title": "Preview a Weather Type…",
+        "category": "Pixel Weather",
+        "icon": "$(cloud)"
+      },
+      {
+        "command": "pixelWeather.moveToPanel",
+        "title": "Move Scene to Bottom Panel",
+        "category": "Pixel Weather"
+      },
+      {
+        "command": "pixelWeather.moveToExplorer",
+        "title": "Move Scene to Explorer",
+        "category": "Pixel Weather"
+      },
+      {
+        "command": "pixelWeather.moveToSourceControl",
+        "title": "Move Scene to Source Control",
+        "category": "Pixel Weather"
+      },
+      {
+        "command": "pixelWeather.moveView",
+        "title": "Move Scene to…",
+        "category": "Pixel Weather",
+        "icon": "$(move)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "pixelWeather.refresh",
+          "when": "view == pixelWeather.scene",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pixelWeather.setLocation",
+          "when": "view == pixelWeather.scene",
+          "group": "navigation@2"
+        },
+        {
+          "command": "pixelWeather.previewWeather",
+          "when": "view == pixelWeather.scene",
+          "group": "navigation@3"
+        },
+        {
+          "command": "pixelWeather.moveView",
+          "when": "view == pixelWeather.scene",
+          "group": "navigation@4"
+        },
+        {
+          "command": "pixelWeather.useCurrentLocation",
+          "when": "view == pixelWeather.scene",
+          "group": "more@1"
+        },
+        {
+          "command": "pixelWeather.moveToPanel",
+          "when": "view == pixelWeather.scene",
+          "group": "move@1"
+        },
+        {
+          "command": "pixelWeather.moveToExplorer",
+          "when": "view == pixelWeather.scene",
+          "group": "move@2"
+        },
+        {
+          "command": "pixelWeather.moveToSourceControl",
+          "when": "view == pixelWeather.scene",
+          "group": "move@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Pixel Weather",
+      "properties": {
+        "pixelWeather.location": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "City name (e.g. `Pune`, `Paris, France`) or coordinates (`18.52,73.85`). Leave empty to auto-detect your location from your IP address."
+        },
+        "pixelWeather.units": {
+          "type": "string",
+          "enum": [
+            "celsius",
+            "fahrenheit"
+          ],
+          "default": "celsius",
+          "description": "Temperature unit."
+        },
+        "pixelWeather.refreshMinutes": {
+          "type": "number",
+          "default": 15,
+          "minimum": 5,
+          "maximum": 180,
+          "description": "How often to fetch fresh weather, in minutes."
+        },
+        "pixelWeather.pixelSize": {
+          "type": "number",
+          "default": 3,
+          "minimum": 2,
+          "maximum": 6,
+          "description": "Size of one art pixel on screen. Bigger = chunkier."
+        },
+        "pixelWeather.sky": {
+          "type": "string",
+          "enum": [
+            "realistic",
+            "theme"
+          ],
+          "enumDescriptions": [
+            "Painted sky that follows the time of day and weather.",
+            "Transparent sky that blends with your VS Code theme (clouds, sun and mountains only)."
+          ],
+          "default": "realistic",
+          "description": "Sky style."
+        },
+        "pixelWeather.showInfo": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show location, temperature and conditions on top of the scene."
+        },
+        "pixelWeather.statusBar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the current temperature in the status bar."
+        },
+        "pixelWeather.forceWeather": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "clear",
+            "partly-cloudy",
+            "overcast",
+            "fog",
+            "drizzle",
+            "rain",
+            "heavy-rain",
+            "snow",
+            "heavy-snow",
+            "thunderstorm",
+            "hail"
+          ],
+          "default": "auto",
+          "description": "Override the real weather with a fixed type (\"auto\" = real weather)."
+        },
+        "pixelWeather.forceTime": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "dawn",
+            "day",
+            "dusk",
+            "night"
+          ],
+          "default": "auto",
+          "description": "Override the time of day shown in the scene (\"auto\" = local time at the location)."
+        }
+      }
+    }
+  }
+}
