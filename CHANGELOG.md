@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1
+
+- Visual polish: organic shimmering coastal wave ripples, evergreen snow-capped alpine pines in winter, and cleaner retro palette quantization.
+- Updated Marketplace/GitHub README and replaced legacy screenshots with crisp v1.3.x PNGs covering biomes, weather states, and retro palettes.
+
 ## 1.3.0
 
 - Location-aware biomes (`pixelWeather.biome`): `meadow`, `alpine`, `desert`, `coastal` (with animated water & shimmering sun/moon reflections), and `city` (skyline with warm glowing windows at night).

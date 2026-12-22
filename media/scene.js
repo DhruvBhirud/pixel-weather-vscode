@@ -285,7 +285,7 @@
             for (let x = 0; x < W; x++) {
                 const i = (y * W + x) * 4;
                 if (d[i + 3] < 10) continue;
-                const dither = (BAYER2[y & 1][x & 1] - 1.5) * (isGB ? 18 : 8);
+                const dither = isGB ? (BAYER2[y & 1][x & 1] - 1.5) * 6 : 0;
                 const r = d[i] + dither, g = d[i + 1] + dither, b = d[i + 2] + dither;
                 if (isGB) {
                     const lum = clamp((0.299 * r + 0.587 * g + 0.114 * b) / 255, 0, 1);
@@ -650,13 +650,14 @@
             const sx = y === waterY ? startX + 1 : startX;
             ctx.fillRect(sx, y, W - sx, 1);
         }
-        // Subtle animated pixel wave glints.
+        // Subtle animated pixel wave glints (pseudo-random so they never stripe).
         const glint = rgb(mix(wCol, [245, 250, 255], 0.35 + 0.25 * env.light));
         ctx.fillStyle = glint;
         for (let y = waterY + 1; y < H; y += 2) {
-            const off = Math.round(Math.sin(time * 2 + y * 0.9) * 3);
-            for (let x = startX + 2 + ((y * 7 + off) % 9); x < W - 1; x += 11) {
-                ctx.fillRect(x, y, 2, 1);
+            const drift = time * (1.2 + (y % 3) * 0.4);
+            for (let x = startX + 1; x < W - 2; x += 4) {
+                const h = Math.sin(x * 1.7 + y * 4.3 + drift) * Math.cos(x * 0.6 - y * 2.1);
+                if (h > 0.62) ctx.fillRect(x, y, h > 0.8 ? 3 : 2, 1);
             }
         }
         // Sun & moon vertical shimmering reflections.
@@ -770,6 +771,7 @@
         const amp = Math.min(1.6, wk / 18);
         const lean = wk > 35 ? windDir() : 0;
         const snowy = snowCover > 0.35;
+        const alpinePineCols = [shade([42, 92, 58]), shade([26, 62, 40])];
         for (const t of trees) {
             const base = H - hills[t.x];
             const shake = t.shake > 0.05 ? Math.round(Math.sin(time * 38 + t.ph) * 2 * t.shake) : 0;
@@ -779,7 +781,7 @@
             const top = base - t.h;
             ctx.fillStyle = trunk;
             ctx.fillRect(t.x, base - trunkH, 1, trunkH);
-            if (!leafCols) {
+            if (!leafCols && !t.pine) {
                 // Bare winter tree: the upper trunk and twigs sway.
                 for (let r = 0; r < crownH; r++) {
                     const off = r < crownH / 2 ? s : 0;
@@ -794,7 +796,7 @@
                 }
                 continue;
             }
-            const [leaf, dark] = leafCols[Math.floor(t.k * leafCols.length)];
+            const [leaf, dark] = leafCols ? leafCols[Math.floor(t.k * leafCols.length)] : alpinePineCols;
             for (let r = 0; r < crownH; r++) {
                 const off = r < crownH / 2 ? s : r < crownH * 0.8 ? Math.trunc(s / 2) : 0;
                 let w;

@@ -1,184 +1,189 @@
-# Pixel Weather Live
+<p align="center">
+  <img src="media/icon.png" alt="Pixel Weather Live icon" width="84" />
+</p>
 
-A small, living pixel-art landscape for VS Code that shows the **real weather** where you are
-(or anywhere you choose).
+<h1 align="center">Pixel Weather Live</h1>
 
-- **Real data**: [Open-Meteo](https://open-meteo.com), free, no API key. Your location is
-  auto-detected from your IP address (marked *approx.*), or you can set a city or coordinates.
-- **Changing weather**: clouds drift with the real wind speed and direction. You get rain
-  (angled by the wind, with splashes), drizzle, freezing rain, snow that builds up on the
-  hills and mountain caps and melts away later, hail that bounces, thunderstorms with
-  lightning, fog banks, and solid cloud cover on grey days. Trees sway in the wind, and
-  strong gusts leave streaks. When the weather changes, the scene fades from one state to
-  the next.
-- **Rainbows and northern lights**: a rainbow appears opposite the sun when it comes out
-  after rain. Far north or south, the aurora shows on clear nights, using NOAA's live Kp
-  index to judge how likely and how strong it is. In a geomagnetic storm (high Kp) the
-  curtains grow taller and brighter, a second band appears, and the tops turn red.
-- **Seasons**: spring blossoms and flowers, green summers, orange and red autumns, bare
-  winter trees. Based on the date and the hemisphere; the tropics stay green.
-- **Day and night**: the sky colours follow the real sunrise and sunset. The moon rises and
-  sets at its real times, sits where it really is in the sky, and shows its real phase
-  (sometimes in daylight too). At night there are twinkling stars and the odd shooting star.
-  Birds fly by on clear days.
-- **Forecast on hover**: hover the temperature for the next 6 hours, the next 3 days, UV
-  index, air quality, sunrise/sunset and moonrise/moonset.
-- **Same mountains for each place**: the landscape is generated from the location's
-  coordinates, so each place always looks the same.
-- **Put it anywhere**: drag the view into the Explorer, Source Control, the bottom panel next
-  to Terminal, or the secondary sidebar.
-- **Touch the weather**: drag across the scene to blow rain, snow and hail away, push the
-  clouds, clear the fog and sweep snow off the ground. Click things to make them react
-  (see [Interacting with the scene](#interacting-with-the-scene)).
-- **Anime pets** (optional): keep up to six pixel pets that wander the landscape and react
-  to the weather (see [Anime pets](#anime-pets)).
-- **Works offline**: without a connection it keeps showing the last weather, tagged with its
-  age, and retries every couple of minutes.
+<p align="center">
+  <strong>Turn your VS Code sidebar into a cozy, living pixel-art window onto the real weather outside.</strong><br/>
+  Zero API keys. Zero telemetry. Interactive physics, biomes, retro palettes, ambient audio, and optional anime pets.
+</p>
 
-## Moving the view
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/badge/version-1.3.1-5c7cfa?style=flat-square" />
+  <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
+  <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
+  <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
+</p>
 
-- **Drag and drop**: drag the **Scene** view header (or the activity-bar icon) into any
-  sidebar or panel.
-- Or use the **⇄ Move** button in the view's title bar, or the Command Palette:
-  - `Pixel Weather: Move Scene to Bottom Panel` (pick *New Panel Entry*, or *Terminal* to
-    share its panel)
-  - `Pixel Weather: Move Scene to Explorer`
-  - `Pixel Weather: Move Scene to Source Control`
-  - `Pixel Weather: Move Scene to…` (choose any place)
-- To put it back where it started: right-click the view header → **Reset Location**.
+![Aurora storm over an alpine cabin in Tromsø, Norway](screenshots/01-aurora-storm.png)
 
-## Using it
+---
 
-| Action | How |
+## Why you'll love it
+
+- **Real weather, alive in pixels** — powered by [Open-Meteo](https://open-meteo.com) (free, no key). Clouds drift with the real wind speed and direction; rain slants and forms rippling puddles; snow piles up on roofs and hills and melts when temperatures rise; hail bounces; lightning flashes across stormy skies; rainbows appear after rain; and high latitudes get live **northern & southern lights** driven by NOAA's Kp index.
+- **Five handcrafted procedural biomes** — every city gets a deterministic landscape from its coordinates and climate: **meadow**, **alpine**, **desert**, **coastal** (with shimmering moon & sun reflections), and **city** (skylines with glowing windows at night). Switch or preview any biome instantly from the toolbar.
+- **Cozy details & astronomy** — toggle a **cabin** with a glowing dusk window and wind-blown chimney smoke, or a **tent** with a flickering campfire. Real sunrise/sunset sky gradients, accurate moon phase and sky position, twinkling stars, **annual meteor showers** (Perseids, Geminids, and more), warm **fireflies**, and **heat shimmer** on blazing days.
+- **Retro color palettes** — switch from `realistic` or transparent `theme` blending to **Game Boy**, **Sakura**, **PICO-8**, or **Nord**.
+- **Interactive scene** — drag across the sky to blow rain and clouds, sweep snow off the ground, clear gaps in fog, shake trees, squeeze rain clouds, wish on stars, and poke the cabin chimney or campfire.
+- **Optional ambient audio** — synthesized locally with the **Web Audio API** (zero audio files, zero network calls): rain patter, wind, distant thunder, and warm night crickets. Off by default with a one-click title-bar toggle.
+- **Optional anime pets** — keep up to 6 wandering pixel pets that react to weather, greet each other, huddle during storms, hop together under auroras, chase fireflies and leaves, wear weather badges (`☂`, `🕶`, `❄`), or load your own offline sprites.
+- **Built for developers** — pin the forecast card with a 12-hour pixel sparkline, save & switch favorite cities, opt in to gentle weather alerts, export crisp PNG snapshots, works offline, and moves anywhere (sidebar, secondary sidebar, or bottom panel).
+
+---
+
+## Biomes & Landscapes
+
+| Alpine Aurora Storm | Spring Meadow & Cabin |
+| :---: | :---: |
+| ![Aurora storm over Tromsø](screenshots/01-aurora-storm.png) | ![Spring meadow in Kyoto](screenshots/02-meadow-spring.png) |
+| **Desert Dunes & Campfire at Dusk** | **Coastal Night & Ocean Ripples** |
+| ![Desert dusk in Dubai](screenshots/04-desert-dusk.png) | ![Coastal night in Sydney](screenshots/05-coastal-night.png) |
+| **City Skyline at Night** | **Autumn Rain & Puddles** |
+| ![City night in New York](screenshots/06-city-night.png) | ![Autumn rain in London](screenshots/09-autumn-rain.png) |
+
+---
+
+## Dynamic Weather
+
+| Rainbow After Rain | Heavy Alpine Snow |
+| :---: | :---: |
+| ![Rainbow over Zurich](screenshots/03-rainbow.png) | ![Heavy snow in Zermatt](screenshots/07-alpine-snow.png) |
+
+<p align="center">
+  <strong>City Thunderstorm at Dusk</strong><br/>
+  <img src="screenshots/08-thunderstorm.png" alt="Thunderstorm over Mumbai" width="100%" />
+</p>
+
+---
+
+## Retro Color Palettes
+
+Set `pixelWeather.sky` to `realistic`, `theme` (transparent blend with your VS Code theme), or one of four retro palettes:
+
+| Game Boy | Sakura |
+| :---: | :---: |
+| ![Game Boy palette](screenshots/10-palette-gameboy.png) | ![Sakura palette](screenshots/11-palette-sakura.png) |
+| **PICO-8** | **Nord** |
+| ![PICO-8 palette](screenshots/12-palette-pico8.png) | ![Nord palette](screenshots/13-palette-nord.png) |
+
+---
+
+## Quick Start
+
+1. Install **Pixel Weather Live** from the VS Code Marketplace (or Open VSX).
+2. Click the **Pixel Weather** icon in the Activity Bar — your local weather loads automatically (no setup or API key needed).
+3. Drag the view into **Explorer**, **Source Control**, the **Secondary Sidebar**, or the **Bottom Panel** next to your Terminal.
+
+| Toolbar / Action | How |
 | --- | --- |
-| Refresh | ⟳ button |
-| Change location | 📍 button, click the place name, or `Pixel Weather: Set Location…` |
-| Auto-detect again (e.g. after switching VPN) | `Pixel Weather: Use Current Location` |
-| Preview a weather type | ☁ button → pick thunderstorm, snow, rainbow, aurora, aurora storm… (temporary) |
-| Details and forecast | hover the temperature in the top-right corner |
+| Refresh weather | `⟳` button |
+| Switch / save locations | `📍` button, click the place name, or `Pixel Weather: Switch Saved Location…` |
+| Preview weather | `☁` button → thunderstorm, snow, rainbow, aurora, aurora storm… |
+| Preview biome | `🗺` button → `meadow`, `alpine`, `desert`, `coastal`, `city`, or `auto` |
+| Preview time of day | `Pixel Weather: Preview Time of Day…` (`dawn`, `day`, `dusk`, `night`) |
+| Toggle ambient sound | `🔊` button (off by default) |
+| Move the view | `⇄` button, drag & drop, or `Pixel Weather: Move Scene to…` |
+| Details & 12h sparkline | Hover the temperature; **click** it to pin/unpin the card |
+| Export snapshot | `Pixel Weather: Save Snapshot as PNG…` |
 
-## Interacting with the scene
+---
+
+## Interactive Scene
 
 | Do this | What happens |
 | --- | --- |
-| Drag across the sky | A gust: rain, snow and hail are blown away, clouds are pushed along, birds scatter |
-| Drag along the ground | Sweeps snow off the ground (it slowly settles back while it keeps snowing) |
-| Drag through fog | Clears a gap that slowly fills in again |
-| Move the pointer | A gentle breeze nudges nearby flakes and drops, and thins the fog a little |
-| Click a tree | It shakes: blossoms, leaves or snow fall off, depending on the season |
-| Click a cloud | A short shower falls from it; in a thunderstorm it may throw a lightning bolt |
-| Click the sun or moon | A sparkle |
-| Click the ground | A puff of snow, a splash in rain, or petals and leaves |
-| Click the sky | A shooting star at night, a small flock of birds by day; lightning in a storm |
-| Hover the aurora during a storm | The curtains flare up |
+| Drag across the sky | Gust of wind blows rain, snow & hail, pushes clouds, scatters birds |
+| Drag along the ground | Sweeps snow away (slowly refills while it keeps snowing) |
+| Drag through fog | Clears a gap that gently drifts back |
+| Click a tree | Shakes off blossoms, autumn leaves, or snow |
+| Click a cloud | Triggers a local shower (or a lightning bolt during storms) |
+| Click the cabin / tent | Puffs chimney smoke or sparks the campfire |
+| Click the sun / moon | Sparkle burst |
+| Click the sky | Wishing shooting star at night, flock of birds by day, bolt in a storm |
+| Hover the aurora | Makes the curtains flare up |
 
-## Anime pets
+---
 
-Off by default. Turn it on with `pixelWeather.pets.enabled`, or use the buttons in the
-view's title bar (`…` menu):
+## Anime Pets (Optional)
 
-- `Pixel Weather: Add an Anime Pet…`: type a character name or number. It is checked
-  against the sprite catalogue and added to your pets (up to 6).
-- `Pixel Weather: Remove an Anime Pet…`: pick one to remove.
-- `Pixel Weather: Toggle Anime Pets`.
+Off by default. Enable with `pixelWeather.pets.enabled` or via the view title bar `…` menu:
 
-The pets walk around, rest, and hop now and then. They hurry in rain and thunder, slow down
-in snow and heat, shiver in the cold, leave a trail through the snow, and fall asleep at
-night. Click one to wake it or make it hop; drag one to pick it up and let go to drop it.
-Lightning startles them.
+- `Pixel Weather: Add an Anime Pet…` — add up to 6 characters by name or number.
+- `Pixel Weather: Remove an Anime Pet…`
+- `Pixel Weather: Toggle Anime Pets`
 
-Sprites are animated pixel sprites from a community sprite repository on GitHub, with static
-sprites as a fallback. They are loaded when the scene opens and are not bundled with the
-extension.
+Pets wander, rest, sleep at night, leave trails in snow, jump when startled by lightning, greet neighbors (`♥` / `♪`), huddle in thunderstorms or cold snow, hop together under auroras (`✨`), chase fireflies and falling leaves, and display tiny weather badges (`☂`, `🕶`, `❄`). Click to wake/play or drag to pick them up.
+
+Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any folder containing `.gif`, `.png`, or `.webp` images — no network calls needed.
+
+*(Online sprites are loaded at runtime from a community repository on GitHub and are not bundled with the extension.)*
+
+---
 
 ## Settings
 
-| Setting | Default | |
+| Setting | Default | Description |
 | --- | --- | --- |
 | `pixelWeather.location` | `""` | City (`Pune`, `Paris, France`) or `lat,lon`. Empty = auto-detect |
+| `pixelWeather.savedLocations` | `[]` | Favorite `{ label, query }` locations for quick switching |
 | `pixelWeather.units` | `celsius` | `celsius` / `fahrenheit` |
-| `pixelWeather.refreshMinutes` | `15` | How often to fetch new weather |
-| `pixelWeather.pixelSize` | `3` | Size of one art pixel on screen |
-| `pixelWeather.sky` | `realistic` | `theme` = see-through sky that blends with your theme |
-| `pixelWeather.season` | `auto` | Force `spring`, `summer`, `autumn` or `winter` |
-| `pixelWeather.motion` | `auto` | `full`, `reduced` (10 fps, no lightning flash), `still` (a picture redrawn twice a minute). `auto` follows your OS reduce-motion setting |
-| `pixelWeather.showInfo` | `true` | Show temperature, conditions and place on the scene |
-| `pixelWeather.statusBar` | `true` | Show the temperature in the status bar |
-| `pixelWeather.forceWeather` | `auto` | Always show one weather type |
-| `pixelWeather.forceTime` | `auto` | Always show one time of day |
+| `pixelWeather.windUnits` | `auto` | `auto` (`mph` with `°F`, `km/h` with `°C`), `kmh`, `mph`, or `ms` |
+| `pixelWeather.refreshMinutes` | `15` | Weather refresh interval (5–180 min) |
+| `pixelWeather.pixelSize` | `3` | Art pixel scale (2–6) |
+| `pixelWeather.sky` | `realistic` | `realistic`, `theme`, `gameboy`, `pico8`, `sakura`, or `nord` |
+| `pixelWeather.biome` | `auto` | `auto`, `meadow`, `alpine`, `desert`, `coastal`, or `city` |
+| `pixelWeather.prop` | `auto` | `auto`, `cabin`, `tent`, or `none` |
+| `pixelWeather.season` | `auto` | `auto`, `spring`, `summer`, `autumn`, or `winter` |
+| `pixelWeather.motion` | `auto` | `auto` (follows OS), `full`, `reduced`, or `still` |
+| `pixelWeather.showInfo` | `true` | Show temperature, condition, and location overlay |
+| `pixelWeather.statusBar` | `true` | Show current temperature in the status bar |
+| `pixelWeather.alerts.enabled` | `false` | Gentle heads-up alerts (upcoming rain/snow, high UV, poor AQI, Kp ≥ 5 aurora) |
+| `pixelWeather.sound.enabled` | `false` | Procedural Web Audio ambient soundscape |
+| `pixelWeather.sound.volume` | `0.35` | Ambient audio volume (0–1) |
+| `pixelWeather.forceWeather` | `auto` | Pin a specific weather type |
+| `pixelWeather.forceTime` | `auto` | Pin a specific time of day |
 | `pixelWeather.pets.enabled` | `false` | Show anime pets in the scene |
-| `pixelWeather.pets.names` | `["25"]` | Names or numbers, up to 6 |
-| `pixelWeather.pets.altColors` | `false` | Use the alternate colour sprites |
+| `pixelWeather.pets.names` | `["25"]` | Up to 6 pet names or numbers |
+| `pixelWeather.pets.altColors` | `false` | Use alternate color variants |
 | `pixelWeather.pets.size` | `1` | Sprite scale (0.5–3) |
+| `pixelWeather.pets.localFolder` | `""` | Optional local folder for offline custom `.gif`/`.png`/`.webp` sprites |
+
+---
 
 ## Privacy
 
-- **Auto-detect** sends one request to ipapi.co (or, if that fails, ipwho.is or geojs.io) and
-  caches the answer for 3 hours. If you set `pixelWeather.location`, this never happens.
-- **Weather, forecast, UV, air quality and place search** go to open-meteo.com.
-- **Aurora**: only for locations above 45° latitude, the current Kp index is read from NOAA
-  (services.swpc.noaa.gov).
-- **Anime pets**, only when they are enabled: names are looked up once on pokeapi.co (the
-  answer is cached), and sprites load from raw.githubusercontent.com.
-- Nothing else is sent anywhere, and there is no telemetry.
+- **Auto-detect** sends one request to `ipapi.co` (fallback: `ipwho.is` or `geojs.io`) and caches it for 3 hours. Skipped completely if `pixelWeather.location` is set.
+- **Weather, forecast, UV, air quality, and geocoding** use `open-meteo.com`.
+- **Aurora**: only above 45° latitude, the live Kp index is read from NOAA (`services.swpc.noaa.gov`).
+- **Ambient audio**: synthesized locally via the Web Audio API — zero external requests.
+- **Anime pets** *(only when enabled and without `localFolder`)*: names resolve once via `pokeapi.co` (cached); sprites load from `raw.githubusercontent.com`.
+- No telemetry, no analytics, no tracking.
+
+---
 
 ## Development
 
 ```sh
-npm test                     # unit tests (Node 18+, no install needed)
-python tools/build_vsix.py   # -> pixel-weather-live-<version>.vsix, no Node needed
+npm test                     # unit tests (Node 18+, zero dependencies)
+python tools/build_vsix.py   # -> pixel-weather-live-<version>.vsix
 code --install-extension pixel-weather-live-<version>.vsix
 python tools/make_icon.py    # regenerate media/icon.png (optional)
 ```
 
 ## Releasing
 
-GitHub Actions does the work:
+GitHub Actions handles CI and publishing:
 
-- **CI** (every push and pull request): runs the tests and builds the `.vsix` with the
-  official `vsce` packager. The file is attached to the run as an artifact.
-- **Release** (on a `v*.*.*` tag): runs the tests, checks the tag matches `package.json`,
-  builds the `.vsix`, creates a GitHub Release with it, then publishes to the VS Code
-  Marketplace and Open VSX.
+- **CI** (every push / PR): runs unit tests and builds the `.vsix` with `vsce`.
+- **Release** (on a `v*.*.*` tag): verifies the tag matches `package.json`, runs tests, creates a GitHub Release, and publishes to the VS Code Marketplace (Trusted Publishing via GitHub OIDC, or `VSCE_PAT` fallback) and Open VSX (`OVSX_PAT`).
 
-To release:
-
-1. Raise `version` in `package.json` and add a `CHANGELOG.md` entry; commit and push.
-2. Tag it: `git tag v1.1.0` then `git push origin v1.1.0`.
-
-### One-time setup: VS Code Marketplace (Trusted Publishing, no token)
-
-The workflow signs in to the Marketplace with GitHub's OIDC identity, so no token is stored
-or renewed. Azure DevOps "global" tokens (*All accessible organizations*) are being retired,
-so this is the recommended way.
-
-1. Open the [publisher management page](https://marketplace.visualstudio.com/manage), select
-   the publisher, then **Trusted Publishing → Create**.
-2. Fill in:
-
-   | Field | Value |
-   | --- | --- |
-   | Policy name | `Release workflow` |
-   | Repository owner | `DhruvBhirud` |
-   | Repository | `pixel-weather-vscode` |
-   | Workflow | `release.yml` |
-   | Environment | *(leave empty)* |
-
-3. Select **Create**.
-
-Fallback: if a `VSCE_PAT` repository secret exists, the workflow uses it instead. It must be
-an **organization-scoped** Azure DevOps token (pick a specific organization, scope
-**Marketplace → Manage**).
-
-### Optional: Open VSX
-
-Add an `OVSX_PAT` secret (GitHub repo → **Settings → Secrets and variables → Actions**) with a
-token from [open-vsx.org](https://open-vsx.org) user settings. Create the namespace once
-first: `npx ovsx create-namespace DhruvBhirud -p <token>`. Without the secret, Open VSX is
-skipped with a note in the run.
+```powershell
+git tag v1.3.1
+git push origin v1.3.1
+```
 
 ## Legal
 
-The pet characters and their sprites belong to their respective owners. This extension is
-not affiliated with or endorsed by them. No character artwork is included in the extension;
-sprites are loaded at runtime from a community repository, only when you turn the pets on.
+Optional online pet characters and sprites belong to their respective owners. This extension is not affiliated with or endorsed by them. No character artwork is bundled; online sprites load at runtime only when enabled.
