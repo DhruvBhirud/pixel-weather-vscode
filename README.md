@@ -100,12 +100,33 @@ To release:
 1. Raise `version` in `package.json` and add a `CHANGELOG.md` entry; commit and push.
 2. Tag it: `git tag v1.1.0` then `git push origin v1.1.0`.
 
-One-time setup, in the GitHub repo under **Settings → Secrets and variables → Actions**:
+### One-time setup: VS Code Marketplace (Trusted Publishing, no token)
 
-| Secret | Where to get it |
-| --- | --- |
-| `VSCE_PAT` | Azure DevOps personal access token, organisation *All accessible organizations*, scope **Marketplace → Manage** |
-| `OVSX_PAT` | Access token from [open-vsx.org](https://open-vsx.org) → user settings. Create the namespace once first: `npx ovsx create-namespace DhruvBhirud -p <token>` |
+The workflow signs in to the Marketplace with GitHub's OIDC identity, so no token is stored
+or renewed. Azure DevOps "global" tokens (*All accessible organizations*) are being retired,
+so this is the recommended way.
 
-A store whose secret is missing is skipped with a note in the run; the GitHub Release is
-still made.
+1. Open the [publisher management page](https://marketplace.visualstudio.com/manage), select
+   the publisher, then **Trusted Publishing → Create**.
+2. Fill in:
+
+   | Field | Value |
+   | --- | --- |
+   | Policy name | `Release workflow` |
+   | Repository owner | `DhruvBhirud` |
+   | Repository | `pixel-weather-vscode` |
+   | Workflow | `release.yml` |
+   | Environment | *(leave empty)* |
+
+3. Select **Create**.
+
+Fallback: if a `VSCE_PAT` repository secret exists, the workflow uses it instead. It must be
+an **organization-scoped** Azure DevOps token (pick a specific organization, scope
+**Marketplace → Manage**).
+
+### Optional: Open VSX
+
+Add an `OVSX_PAT` secret (GitHub repo → **Settings → Secrets and variables → Actions**) with a
+token from [open-vsx.org](https://open-vsx.org) user settings. Create the namespace once
+first: `npx ovsx create-namespace DhruvBhirud -p <token>`. Without the secret, Open VSX is
+skipped with a note in the run.

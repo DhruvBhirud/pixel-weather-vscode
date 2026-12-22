@@ -1,7 +1,10 @@
 # Release on a version tag (e.g. v1.1.0):
 #   1. run the tests and check the tag matches package.json
 #   2. build the .vsix with vsce and attach it to a GitHub Release
-#   3. publish to the VS Code Marketplace (if the VSCE_PAT secret is set)
+#   3. publish to the VS Code Marketplace with Trusted Publishing (GitHub OIDC, no
+#      token stored). Needs a Trusted Publishing policy on the Marketplace publisher
+#      page for this repo and `release.yml`. If a VSCE_PAT secret exists (an
+#      organization-scoped Azure DevOps token), that is used instead.
 #   4. publish to Open VSX (if the OVSX_PAT secret is set)
 # Running it by hand (workflow_dispatch) only builds the .vsix as an artifact.
 name: Release
@@ -12,7 +15,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # needed to create the GitHub Release
+  contents: write # create the GitHub Release
+  id-token: write # Trusted Publishing: lets vsce exchange GitHub's OIDC token
 
 jobs:
   release:
@@ -41,7 +45,7 @@ jobs:
           fi
 
       - name: Package with vsce
-        run: npx --yes @vscode/vsce@3 package --no-dependencies
+        run: npx --yes @vscode/vsce@4 package --no-dependencies
 
       - name: Upload the .vsix
         uses: actions/upload-artifact@v4
@@ -57,17 +61,19 @@ jobs:
           files: "*.vsix"
           generate_release_notes: true
 
-      - name: Publish to the VS Code Marketplace
+      - name: Publish to the VS Code Marketplace (Trusted Publishing)
+        if: env.IS_TAG == 'true' && env.VSCE_PAT == ''
+        run: npx --yes @vscode/vsce@4 publish --oidc --packagePath *.vsix
+
+      - name: Publish to the VS Code Marketplace (token)
         if: env.IS_TAG == 'true' && env.VSCE_PAT != ''
-        run: npx --yes @vscode/vsce@3 publish --packagePath *.vsix --pat "$VSCE_PAT"
+        run: npx --yes @vscode/vsce@4 publish --packagePath *.vsix --pat "$VSCE_PAT"
 
       - name: Publish to Open VSX
         if: env.IS_TAG == 'true' && env.OVSX_PAT != ''
         run: npx --yes ovsx@0 publish *.vsix --pat "$OVSX_PAT"
 
       - name: Note skipped stores
-        if: env.IS_TAG == 'true' && (env.VSCE_PAT == '' || env.OVSX_PAT == '')
+        if: env.IS_TAG == 'true' && env.OVSX_PAT == ''
         run: |
-          [ -z "$VSCE_PAT" ] && echo "::notice::VSCE_PAT secret not set: skipped the VS Code Marketplace"
-          [ -z "$OVSX_PAT" ] && echo "::notice::OVSX_PAT secret not set: skipped Open VSX"
-          true
+          echo "::notice::OVSX_PAT secret not set, so Open VSX was skipped"
