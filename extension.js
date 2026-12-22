@@ -4,6 +4,8 @@
 // a normal contributed webview view, so it can be dragged into any sidebar,
 // the secondary sidebar or the bottom panel (next to Terminal).
 
+const fs = require("fs");
+const path = require("path");
 const vscode = require("vscode");
 const S = require("./media/shared.js");
 
@@ -88,14 +90,14 @@ async function fetchWeather(loc, units) {
         current: [
             "temperature_2m", "apparent_temperature", "relative_humidity_2m", "is_day",
             "precipitation", "rain", "showers", "snowfall", "weather_code", "cloud_cover",
-            "wind_speed_10m", "wind_direction_10m", "visibility", "uv_index",
+            "wind_speed_10m", "wind_direction_10m", "visibility", "uv_index", "pressure_msl",
         ].join(","),
-        hourly: "temperature_2m,weather_code,precipitation_probability,precipitation,is_day",
+        hourly: "temperature_2m,weather_code,precipitation_probability,precipitation,is_day,cloud_cover,wind_speed_10m",
         daily: "weather_code,sunrise,sunset,temperature_2m_max,temperature_2m_min,uv_index_max",
         timezone: "auto",
         forecast_days: "4",
         past_hours: "3",
-        forecast_hours: "8",
+        forecast_hours: "25",
         wind_speed_unit: "kmh",
         temperature_unit: units === "fahrenheit" ? "fahrenheit" : "celsius",
     });
@@ -119,6 +121,7 @@ async function fetchWeather(loc, units) {
         windSpeed: c.wind_speed_10m,
         windDir: c.wind_direction_10m,
         visibility: c.visibility,
+        pressure: c.pressure_msl,
         uv: c.uv_index,
         uvMax: first(d.uv_index_max),
         utcOffset: j.utc_offset_seconds || 0,
@@ -128,7 +131,7 @@ async function fetchWeather(loc, units) {
         tMax: first(d.temperature_2m_max),
         tMin: first(d.temperature_2m_min),
         recentRain: S.rainedRecently(j.hourly, c.time),
-        hours: S.nextHours(j.hourly, c.time, 6),
+        hours: S.nextHours(j.hourly, c.time, 24),
         days: S.nextDays(d, 3),
         fetchedAt: Date.now(),
     };
@@ -205,7 +208,10 @@ class WeatherProvider {
         this.timer = undefined;
         this.retryTimer = undefined;
         this.preview = undefined; // temporary preview weather, not persisted
-        this.petList = []; // resolved pets: [{ id, name }]
+        this.previewTime = undefined; // temporary preview time of day, not persisted
+        this.previewBiome = undefined; // temporary preview biome, not persisted
+        this.petList = []; // resolved pets: [{ id, name, localUri? }]
+        this.lastAlerts = {}; // id -> timestamp (cooldown for opt-in alerts)
         this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
         this.status.command = "pixelWeather.focus";
         context.subscriptions.push(this.status);
@@ -215,17 +221,26 @@ class WeatherProvider {
         return vscode.workspace.getConfiguration("pixelWeather");
     }
 
+    getResourceRoots() {
+        const roots = [vscode.Uri.joinPath(this.context.extensionUri, "media")];
+        const localFolder = (this.cfg().get("pets.localFolder") || "").trim();
+        if (localFolder && fs.existsSync(localFolder)) {
+            roots.push(vscode.Uri.file(localFolder));
+        }
+        return roots;
+    }
+
     resolveWebviewView(view) {
         // Called again every time the view is moved to another container,
         // so all state lives here and is re-sent when the webview says "ready".
         this.view = view;
-        const mediaRoot = vscode.Uri.joinPath(this.context.extensionUri, "media");
-        view.webview.options = { enableScripts: true, localResourceRoots: [mediaRoot] };
+        view.webview.options = { enableScripts: true, localResourceRoots: this.getResourceRoots() };
         view.webview.html = this.html(view.webview);
         view.webview.onDidReceiveMessage((msg) => {
             if (msg.type === "ready") this.post();
             else if (msg.type === "refresh") this.refresh(true);
-            else if (msg.type === "setLocation") vscode.commands.executeCommand("pixelWeather.setLocation");
+            else if (msg.type === "setLocation") vscode.commands.executeCommand("pixelWeather.switchLocation");
+            else if (msg.type === "savedPng") this.savePngDataUrl(msg.dataUrl);
         });
         view.onDidChangeVisibility(() => {
             if (view.visible) {
@@ -236,6 +251,33 @@ class WeatherProvider {
         view.onDidDispose(() => {
             if (this.view === view) this.view = undefined;
         });
+    }
+
+    updateWebviewRoots() {
+        if (!this.view) return;
+        this.view.webview.options = { enableScripts: true, localResourceRoots: this.getResourceRoots() };
+        this.view.webview.html = this.html(this.view.webview);
+    }
+
+    async savePngDataUrl(dataUrl) {
+        if (!dataUrl || !String(dataUrl).startsWith("data:image/png;base64,")) {
+            vscode.window.showErrorMessage("Pixel Weather: could not capture snapshot.");
+            return;
+        }
+        const city = ((this.data && this.data.location && this.data.location.name) || "weather")
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/^-|-$/g, "");
+        const defaultName = `pixel-weather-${city || "scene"}.png`;
+        const uri = await vscode.window.showSaveDialog({
+            defaultUri: vscode.Uri.file(path.join(require("os").homedir(), defaultName)),
+            filters: { PNG: ["png"] },
+            title: "Save Pixel Weather Snapshot",
+        });
+        if (!uri) return;
+        const b64 = dataUrl.slice("data:image/png;base64,".length);
+        await vscode.workspace.fs.writeFile(uri, Buffer.from(b64, "base64"));
+        vscode.window.showInformationMessage(`Pixel Weather: saved ${path.basename(uri.fsPath)}`);
     }
 
     isStale() {
@@ -283,6 +325,7 @@ class WeatherProvider {
             this.data = { ...weather, ...extras };
             this.offline = false;
             await this.context.globalState.update("pixelWeather.lastData", this.data);
+            this.maybeNotifyAlerts();
         } catch (e) {
             const msg = e && e.message ? e.message : String(e);
             if (this.data) {
@@ -299,15 +342,43 @@ class WeatherProvider {
         }
     }
 
+    maybeNotifyAlerts() {
+        if (!this.cfg().get("alerts.enabled", false) || !this.data) return;
+        const alerts = S.alertsFor(this.data);
+        const now = Date.now();
+        const COOLDOWN = 2 * 60 * 60 * 1000;
+        for (const a of alerts) {
+            if (this.lastAlerts[a.id] && now - this.lastAlerts[a.id] < COOLDOWN) continue;
+            this.lastAlerts[a.id] = now;
+            vscode.window.showInformationMessage(`Pixel Weather ${a.icon} ${a.text}`);
+        }
+    }
+
     /**
-     * Resolve the configured pets (names or numbers) to sprite ids. Lookups are
-     * cached in globalState so this only goes to the network for new names.
+     * Resolve the configured pets (local folder sprites or catalogue names/ids).
+     * Lookups are cached in globalState so this only goes to the network for new names.
      */
     async resolvePets() {
         const cfg = this.cfg();
         if (!cfg.get("pets.enabled", false)) {
             this.petList = [];
             return;
+        }
+        const localFolder = (cfg.get("pets.localFolder") || "").trim();
+        if (localFolder && fs.existsSync(localFolder)) {
+            try {
+                const files = fs.readdirSync(localFolder).filter(S.isSpriteFile).slice(0, MAX_PETS);
+                if (files.length) {
+                    this.petList = files.map((file, i) => ({
+                        id: `local-${i}-${file}`,
+                        name: path.basename(file, path.extname(file)),
+                        localPath: path.join(localFolder, file),
+                    }));
+                    return;
+                }
+            } catch (e) {
+                vscode.window.showWarningMessage(`Pixel Weather: could not read local sprite folder (${e.message})`);
+            }
         }
         const names = (cfg.get("pets.names", []) || []).slice(0, MAX_PETS);
         const cache = { ...(this.context.globalState.get("pixelWeather.petIds") || {}) };
@@ -335,9 +406,16 @@ class WeatherProvider {
 
     pets() {
         const cfg = this.cfg();
+        const webview = this.view ? this.view.webview : null;
+        const list = this.petList.map((p) => {
+            if (p.localPath && webview) {
+                return { id: p.id, name: p.name, localSrc: webview.asWebviewUri(vscode.Uri.file(p.localPath)).toString() };
+            }
+            return p;
+        });
         return {
             enabled: cfg.get("pets.enabled", false),
-            list: this.petList,
+            list,
             altColors: cfg.get("pets.altColors", false),
             size: cfg.get("pets.size", 1),
         };
@@ -349,10 +427,15 @@ class WeatherProvider {
             pixelSize: cfg.get("pixelSize", 3),
             showInfo: cfg.get("showInfo", true),
             forceWeather: this.preview || cfg.get("forceWeather", "auto"),
-            forceTime: cfg.get("forceTime", "auto"),
+            forceTime: this.previewTime || cfg.get("forceTime", "auto"),
             sky: cfg.get("sky", "realistic"),
+            biome: this.previewBiome || cfg.get("biome", "auto"),
+            prop: cfg.get("prop", "auto"),
+            windUnits: cfg.get("windUnits", "auto"),
             motion: cfg.get("motion", "auto"),
             season: cfg.get("season", "auto"),
+            soundEnabled: cfg.get("sound.enabled", false),
+            soundVolume: cfg.get("sound.volume", 0.35),
         };
     }
 
@@ -382,15 +465,19 @@ class WeatherProvider {
             return;
         }
         const desc = S.describeCode(d.code);
-        this.status.text = `${iconFor(d.code, d.isDay)} ${Math.round(d.temp)}${d.units}${this.offline ? " 📴" : ""}`;
+        const alerts = this.cfg().get("alerts.enabled", false) ? S.alertsFor(d) : [];
+        const alertBadge = alerts.length ? ` ${alerts[0].icon}` : "";
+        this.status.text = `${iconFor(d.code, d.isDay)} ${Math.round(d.temp)}${d.units}${alertBadge}${this.offline ? " 📴" : ""}`;
         const place =
             `**${d.location.name || "Unknown"}**${d.location.country ? ", " + d.location.country : ""}` +
             (d.location.approx ? " _(approximate, from your IP address)_" : "");
+        const wind = S.formatWind(d.windSpeed, this.cfg().get("windUnits", "auto"), d.units);
         const lines = [
             place,
             `${desc} · ${Math.round(d.temp)}${d.units} (feels ${Math.round(d.feels)}${d.units})`,
-            `Humidity ${d.humidity}% · Wind ${Math.round(d.windSpeed)} km/h · Clouds ${d.cloudCover}%`,
+            `Humidity ${d.humidity}% · Wind ${wind} · Clouds ${d.cloudCover}%`,
         ];
+        if (alerts.length) lines.push(alerts.map((a) => `${a.icon} ${a.text}`).join(" · "));
         if (this.offline) lines.push(`📴 Offline: showing weather that is ${S.formatAge(Date.now() - d.fetchedAt)}`);
         this.status.tooltip = new vscode.MarkdownString(lines.join("\n\n"));
         this.status.show();
@@ -420,6 +507,7 @@ class WeatherProvider {
 <div id="msg" class="msg hidden"></div>
 <script nonce="${nonce}" src="${src("shared.js")}"></script>
 <script nonce="${nonce}" src="${src("astro.js")}"></script>
+<script nonce="${nonce}" src="${src("audio.js")}"></script>
 <script nonce="${nonce}" src="${src("scene.js")}"></script>
 <script nonce="${nonce}" src="${src("pets.js")}"></script>
 </body>
@@ -564,6 +652,99 @@ function activate(context) {
         await cfg.update("pets.enabled", !cfg.get("pets.enabled", false), vscode.ConfigurationTarget.Global);
     });
 
+    reg("pixelWeather.toggleSound", async () => {
+        const cfg = provider.cfg();
+        const next = !cfg.get("sound.enabled", false);
+        await cfg.update("sound.enabled", next, vscode.ConfigurationTarget.Global);
+        vscode.window.setStatusBarMessage(`Pixel Weather sound ${next ? "on" : "off"}`, 2500);
+    });
+
+    reg("pixelWeather.previewTime", async () => {
+        const items = [
+            { label: "$(clock) Live local time", value: "auto", description: "back to real time" },
+            { label: "Dawn", value: "dawn", description: "sunrise glow" },
+            { label: "Day", value: "day", description: "mid-morning sun" },
+            { label: "Dusk", value: "dusk", description: "sunset glow" },
+            { label: "Night", value: "night", description: "stars & moon" },
+        ];
+        const pick = await vscode.window.showQuickPick(items, { title: "Preview time of day (temporary)" });
+        if (!pick) return;
+        provider.previewTime = pick.value === "auto" ? undefined : pick.value;
+        provider.post();
+    });
+
+    reg("pixelWeather.previewBiome", async () => {
+        const items = [
+            { label: "$(globe) Auto (location biome)", value: "auto", description: "back to setting / location default" },
+            { label: "meadow", value: "meadow", description: "hills, flowers & mixed trees" },
+            { label: "alpine", value: "alpine", description: "steep snowy peaks & pine forest" },
+            { label: "desert", value: "desert", description: "warm dunes & cacti" },
+            { label: "coastal", value: "coastal", description: "ocean waves & sun/moon reflections" },
+            { label: "city", value: "city", description: "skyline with glowing night windows" },
+        ];
+        const pick = await vscode.window.showQuickPick(items, { title: "Preview biome (temporary, resets on reload)" });
+        if (!pick) return;
+        provider.previewBiome = pick.value === "auto" ? undefined : pick.value;
+        provider.post();
+    });
+
+    reg("pixelWeather.saveCurrentLocation", async () => {
+        const query = (provider.cfg().get("location") || "").trim();
+        const locName = (provider.data && provider.data.location && provider.data.location.name) || query;
+        if (!query && !locName) {
+            vscode.window.showWarningMessage("Pixel Weather: no location to save yet.");
+            return;
+        }
+        const saveQuery = query || `${provider.data.location.lat.toFixed(3)},${provider.data.location.lon.toFixed(3)}`;
+        const label = await vscode.window.showInputBox({
+            title: "Save current location",
+            prompt: "Label for this favorite location",
+            value: locName,
+            ignoreFocusOut: true,
+        });
+        if (!label) return;
+        const list = [...(provider.cfg().get("savedLocations", []) || [])];
+        if (!list.some((item) => item.query === saveQuery)) {
+            list.push({ label: label.trim(), query: saveQuery });
+            await provider.cfg().update("savedLocations", list, vscode.ConfigurationTarget.Global);
+            vscode.window.showInformationMessage(`Pixel Weather: saved "${label.trim()}".`);
+        }
+    });
+
+    reg("pixelWeather.switchLocation", async () => {
+        const saved = provider.cfg().get("savedLocations", []) || [];
+        const items = [
+            { label: "$(location) Enter a location…", action: "custom" },
+            { label: "$(globe) Auto-detect current location", action: "auto" },
+            ...saved.map((loc, idx) => ({
+                label: `$(bookmark) ${loc.label || loc.query}`,
+                description: loc.label ? loc.query : "",
+                action: "saved",
+                query: loc.query,
+                idx,
+            })),
+        ];
+        if (provider.data && provider.data.location) {
+            items.push({ label: "$(add) Save current location…", action: "save" });
+        }
+        const pick = await vscode.window.showQuickPick(items, { title: "Pixel Weather locations" });
+        if (!pick) return;
+        if (pick.action === "custom") vscode.commands.executeCommand("pixelWeather.setLocation");
+        else if (pick.action === "auto") vscode.commands.executeCommand("pixelWeather.useCurrentLocation");
+        else if (pick.action === "save") vscode.commands.executeCommand("pixelWeather.saveCurrentLocation");
+        else if (pick.action === "saved") {
+            await provider.cfg().update("location", pick.query, vscode.ConfigurationTarget.Global);
+        }
+    });
+
+    reg("pixelWeather.exportPng", () => {
+        if (!provider.view) {
+            vscode.window.showWarningMessage("Pixel Weather: open the Scene view first.");
+            return;
+        }
+        provider.view.webview.postMessage({ type: "exportPng" });
+    });
+
     reg("pixelWeather.moveView", () => pickMove());
     reg("pixelWeather.moveToPanel", () =>
         pickMove('pick "New Panel Entry" or an existing panel such as Terminal')
@@ -581,6 +762,9 @@ function activate(context) {
                 provider.refresh(true);
             }
             if (e.affectsConfiguration("pixelWeather.refreshMinutes")) provider.schedule();
+            if (e.affectsConfiguration("pixelWeather.pets.localFolder")) {
+                provider.updateWebviewRoots();
+            }
             if (e.affectsConfiguration("pixelWeather.pets")) {
                 provider.resolvePets().then(() => provider.post());
                 return;

@@ -23,14 +23,14 @@
 
     function configure(c) {
         cfg = { enabled: !!c.enabled, list: c.list || [], altColors: !!c.altColors, size: c.size || 1 };
-        const key = JSON.stringify([cfg.enabled, cfg.list.map((p) => p.id), cfg.altColors, cfg.size]);
+        const key = JSON.stringify([cfg.enabled, cfg.list.map((p) => p.localSrc || p.id), cfg.altColors, cfg.size]);
         if (key === cfgKey) return;
         cfgKey = key;
         rebuild();
     }
 
     function rebuild() {
-        for (const p of pets) { p.el.remove(); p.bubble.remove(); }
+        for (const p of pets) { p.el.remove(); p.bubble.remove(); if (p.badge) p.badge.remove(); }
         pets = [];
         if (!cfg.enabled || !scene()) return;
         const { W } = scene().size();
@@ -46,21 +46,23 @@
         el.draggable = false;
         const bubble = document.createElement("div");
         bubble.className = "pet-bubble";
+        const badge = document.createElement("div");
+        badge.className = "pet-badge";
         const p = {
-            m, el, bubble, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
+            m, el, bubble, badge, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
             state: "idle", timer: rand(0.5, 2.5), lift: 0, vl: 0, nw: 0, nh: 0, w: 0, h: 0,
-            held: false, awake: 0, say: "", sayT: 0, dead: false, shiver: 0,
+            held: false, awake: 0, say: "", sayT: 0, dead: false, shiver: 0, greetCd: rand(2, 6),
         };
-        const urls = SH.petSpriteUrls(m.id, cfg.altColors);
+        const urls = m.localSrc ? [m.localSrc] : SH.petSpriteUrls(m.id, cfg.altColors);
         let ui = 0;
         el.onerror = () => {
             ui++;
             if (ui < urls.length) el.src = urls[ui];
-            else { p.dead = true; el.remove(); bubble.remove(); }
+            else { p.dead = true; el.remove(); bubble.remove(); badge.remove(); }
         };
         el.onload = () => { p.nw = el.naturalWidth; p.nh = el.naturalHeight; sizePet(p); };
         el.src = urls[0];
-        layer.append(el, bubble);
+        layer.append(el, bubble, badge);
         attachDrag(p);
         return p;
     }
@@ -139,13 +141,55 @@
         }
     }
 
+    let auroraHopCd = 8;
+
     function tick(dt) {
         if (!pets.length || !scene()) return;
         const S = scene();
         const { W } = S.size();
         const env = S.env();
-        for (const p of pets) {
-            if (p.dead || !p.nw) continue;
+        const targets = S.targets ? S.targets() : [];
+        const alive = pets.filter((p) => !p.dead && p.nw);
+
+        // Hop together in awe during an aurora.
+        if ((env.aurora || 0) > 0.3 && !env.rain) {
+            auroraHopCd -= dt;
+            if (auroraHopCd <= 0) {
+                auroraHopCd = rand(9, 16);
+                for (const p of alive) {
+                    if (!p.held && p.state !== "sleep") {
+                        jump(p, rand(95, 130));
+                        say(p, "✨", 1.8);
+                    }
+                }
+            }
+        }
+
+        // Pet-to-pet greetings & huddling in storms/cold.
+        const huddle = env.thunder > 0.3 || (env.snow > 0.35 && (env.tempC == null || env.tempC < 1));
+        for (let i = 0; i < alive.length; i++) {
+            const a = alive[i];
+            a.greetCd = Math.max(0, a.greetCd - dt);
+            if (a.held || a.state === "sleep") continue;
+            for (let j = i + 1; j < alive.length; j++) {
+                const b = alive[j];
+                if (b.held || b.state === "sleep") continue;
+                const d = b.x - a.x;
+                if (Math.abs(d) < 12 && a.greetCd <= 0 && b.greetCd <= 0) {
+                    a.greetCd = rand(12, 24);
+                    b.greetCd = rand(12, 24);
+                    const glyph = Math.random() < 0.5 ? "♥" : "♪";
+                    say(a, glyph, 1.4);
+                    say(b, glyph, 1.4);
+                    jump(a, 85);
+                    jump(b, 85);
+                }
+            }
+        }
+
+        const anchorX = alive.length > 1 ? alive.reduce((s, p) => s + p.x, 0) / alive.length : null;
+
+        for (const p of alive) {
             p.sayT = Math.max(0, p.sayT - dt);
             p.awake = Math.max(0, p.awake - dt);
             if (p.held) continue;
@@ -160,8 +204,9 @@
                 }
             }
 
-            // Night: nap, unless recently woken up.
-            if (env.night && p.awake <= 0 && p.state !== "sleep" && Math.random() < dt * 0.3) {
+            // Night: nap, unless recently woken up or chasing a firefly.
+            const hasFirefly = targets.some((t) => t.kind === "firefly" && Math.abs(t.x - p.x) < 22);
+            if (env.night && !hasFirefly && p.awake <= 0 && p.state !== "sleep" && Math.random() < dt * 0.25) {
                 p.state = "sleep";
             }
             if (!env.night && p.state === "sleep") p.state = "idle";
@@ -173,11 +218,36 @@
             const hurry = env.rain > 0.3 || env.thunder > 0.3 ? 1.8 : 1;
             const slow = env.snow > 0.3 || env.hot ? 0.65 : 1;
             p.timer -= dt;
-            if (p.state === "idle") {
+
+            // Check nearby chase target (firefly, leaf, petal).
+            let chaseX = null;
+            if (targets.length) {
+                let bestD = 22;
+                for (const t of targets) {
+                    const dx = Math.abs(t.x - p.x);
+                    if (dx < bestD) { bestD = dx; chaseX = t.x; }
+                }
+            }
+
+            if (chaseX != null && Math.abs(chaseX - p.x) > 2 && p.state !== "sleep") {
+                p.dir = chaseX > p.x ? 1 : -1;
+                p.x += p.dir * p.speed * 1.45 * dt;
+                if (Math.abs(chaseX - p.x) < 6 && Math.random() < dt * 1.2) {
+                    jump(p, 95);
+                    if (p.sayT <= 0) say(p, "!", 0.9);
+                }
+            } else if (huddle && anchorX != null && Math.abs(anchorX - p.x) > 10) {
+                p.dir = anchorX > p.x ? 1 : -1;
+                p.x += p.dir * p.speed * 1.15 * dt;
+            } else if (p.state === "idle") {
                 if (p.timer <= 0) {
                     p.state = "walk";
                     p.timer = rand(2, 6);
-                    if (Math.random() < 0.5) p.dir = -p.dir;
+                    if (env.propX != null && Math.random() < 0.3) {
+                        p.dir = env.propX > p.x ? 1 : -1;
+                    } else if (Math.random() < 0.5) {
+                        p.dir = -p.dir;
+                    }
                 }
                 // Shiver in the snow now and then.
                 if (env.snow > 0.3 && Math.random() < dt * 0.4) p.shiver = 0.6;
@@ -189,14 +259,24 @@
                 if (env.snowCover > 0.1) S.clearSnow(p.x, 1.5); // leaves a path in the snow
                 if (p.timer <= 0) { p.state = "idle"; p.timer = rand(1, 4); }
             }
+            p.x = Math.max(3, Math.min(W - 3, p.x));
             p.shiver = Math.max(0, p.shiver - dt);
         }
+    }
+
+    function weatherBadgeFor(env) {
+        if (env.rain > 0.25) return "☂";
+        if (env.hot || (env.uv != null && env.uv >= 8)) return "🕶";
+        if (env.tempC != null && env.tempC <= 0 && !env.night) return "❄";
+        return "";
     }
 
     function render() {
         if (!pets.length || !scene()) return;
         const S = scene();
         const { H, PS } = S.size();
+        const env = S.env();
+        const badgeIcon = weatherBadgeFor(env);
         if (H !== lastH) { lastH = H; for (const p of pets) sizePet(p); }
         for (const p of pets) {
             if (p.dead || !p.w) continue;
@@ -207,6 +287,15 @@
             // Front sprites face left, so flip them when walking right.
             p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${p.dir > 0 ? -1 : 1})`;
             p.el.classList.toggle("sleeping", p.state === "sleep");
+            if (p.badge) {
+                if (badgeIcon && p.state !== "sleep" && !p.held) {
+                    p.badge.textContent = badgeIcon;
+                    p.badge.style.display = "block";
+                    p.badge.style.transform = `translate(${Math.round(left + p.w / 2 - 5)}px, ${Math.round(top - 10)}px)`;
+                } else {
+                    p.badge.style.display = "none";
+                }
+            }
             if (p.sayT > 0) {
                 p.bubble.textContent = p.say;
                 p.bubble.style.opacity = String(Math.min(1, p.sayT));

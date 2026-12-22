@@ -129,13 +129,18 @@
         const out = [];
         for (let i = 0; i < hourly.time.length && out.length < count; i++) {
             if (hourly.time[i] <= nowIso) continue;
-            out.push({
+            const slot = {
                 time: hourly.time[i].slice(11, 16),
+                iso: hourly.time[i],
                 code: hourly.weather_code[i],
                 temp: hourly.temperature_2m[i],
                 pop: hourly.precipitation_probability ? hourly.precipitation_probability[i] : null,
                 isDay: hourly.is_day ? hourly.is_day[i] === 1 : true,
-            });
+            };
+            if (hourly.cloud_cover) slot.cloudCover = hourly.cloud_cover[i];
+            if (hourly.wind_speed_10m) slot.windSpeed = hourly.wind_speed_10m[i];
+            if (hourly.precipitation) slot.precipitation = hourly.precipitation[i];
+            out.push(slot);
         }
         return out;
     }
@@ -253,6 +258,87 @@
         ];
     }
 
+    /**
+     * Pick a deterministic biome for a location when `biome` is "auto".
+     * Uses coarse latitude/climate boxes for famous regions, then a stable hash.
+     */
+    function biomeFor(lat, lon) {
+        const aLat = Math.abs(lat || 0);
+        const lo = lon || 0;
+        // Desert belts: Sahara/Arabia, SW US/Mexico, Australian Outback, Atacama.
+        if (
+            (lat >= 15 && lat <= 34 && lo >= -16 && lo <= 62) ||
+            (lat >= 22 && lat <= 38 && lo >= -118 && lo <= -102) ||
+            (lat >= -31 && lat <= -19 && lo >= 117 && lo <= 142) ||
+            (lat >= -27 && lat <= -18 && lo >= -71 && lo <= -67)
+        ) return "desert";
+        // Alpine regions: high latitude or major mountain belts.
+        if (
+            aLat >= 58 ||
+            (lat >= 44 && lat <= 48 && lo >= 5 && lo <= 16) || // Alps
+            (lat >= 27 && lat <= 36 && lo >= 74 && lo <= 97) || // Himalayas
+            (lat >= 37 && lat <= 44 && lo >= -112 && lo <= -104) // Rockies
+        ) return "alpine";
+        // Well-known coastal metros / regions.
+        if (
+            (lat >= 34 && lat <= 37 && lo >= 138 && lo <= 142) || // Tokyo bay
+            (lat >= 36 && lat <= 40 && lo >= -124 && lo <= -121) || // SF / Monterey
+            (lat >= -35 && lat <= -32 && lo >= 150 && lo <= 152) || // Sydney
+            (lat >= 25 && lat <= 27 && lo >= -81 && lo <= -79) || // Miami
+            (lat >= 38 && lat <= 40 && lo >= -10 && lo <= -8) || // Lisbon
+            (lat >= 18 && lat <= 20 && lo >= 72.5 && lo <= 73.2) || // Mumbai
+            (lat >= 20 && lat <= 23 && lo >= -160 && lo <= -154) // Hawaii
+        ) return "coastal";
+        // Deterministic fallback from coordinates so every place keeps its feel.
+        const h = Math.abs(Math.round(lat * 100) * 73 + Math.round(lo * 100) * 31) % 10;
+        if (h <= 1) return "city";
+        if (h === 2) return "coastal";
+        if (h === 3 && aLat >= 38) return "alpine";
+        return "meadow";
+    }
+
+    /** Format wind speed (input in km/h) according to windUnits and temp units. */
+    function formatWind(kmh, windUnits = "auto", tempUnits = "°C") {
+        const v = Number.isFinite(kmh) ? kmh : 0;
+        const unit = windUnits === "auto" ? (tempUnits === "°F" ? "mph" : "kmh") : windUnits;
+        if (unit === "mph") return `${Math.round(v * 0.621371)} mph`;
+        if (unit === "ms") return `${(v / 3.6).toFixed(1)} m/s`;
+        return `${Math.round(v)} km/h`;
+    }
+
+    /**
+     * Derive gentle heads-up alerts from already-fetched weather/extras data.
+     * Returns [{ id, icon, text }].
+     */
+    function alertsFor(data) {
+        if (!data) return [];
+        const out = [];
+        const curPrecip = isPrecipCode(data.code);
+        if (!curPrecip && Array.isArray(data.hours)) {
+            const next2 = data.hours.slice(0, 2);
+            const soon = next2.find((h) => isPrecipCode(h.code) || (h.pop != null && h.pop >= 65));
+            if (soon) {
+                const kind = soon.code >= 95 ? "Storm" : (soon.code >= 71 && soon.code <= 77) || soon.code === 85 || soon.code === 86 ? "Snow" : "Rain";
+                out.push({ id: `precip-${soon.time}`, icon: kind === "Storm" ? "⛈️" : kind === "Snow" ? "❄️" : "🌧️", text: `${kind} expected around ${soon.time}` });
+            }
+        }
+        if (Number.isFinite(data.uv) && data.uv >= 6) {
+            out.push({ id: "uv-high", icon: "☀️", text: `UV ${Math.round(data.uv)} (${uvCategory(data.uv)})` });
+        }
+        if (Number.isFinite(data.aqi) && data.aqi >= 151) {
+            out.push({ id: "aqi-poor", icon: "😷", text: `Air quality ${Math.round(data.aqi)} AQI (${aqiCategory(data.aqi)})` });
+        }
+        if (Number.isFinite(data.kp) && data.kp >= 5 && (data.aurora || 0) > 0.2) {
+            out.push({ id: `aurora-kp-${Math.floor(data.kp)}`, icon: "🌌", text: `Kp ${data.kp.toFixed(1)} — aurora possible tonight` });
+        }
+        return out;
+    }
+
+    /** Check whether a filename is a safe local pet sprite image. */
+    function isSpriteFile(name) {
+        return /\.(gif|png|webp)$/i.test(String(name || "")) && !/[\\/]/.test(String(name || ""));
+    }
+
     function formatAge(ms) {
         const min = Math.max(0, Math.round(ms / 60000));
         if (min < 1) return "just now";
@@ -282,6 +368,10 @@
         auroraLevel,
         normalizePetName,
         petSpriteUrls,
+        biomeFor,
+        formatWind,
+        alertsFor,
+        isSpriteFile,
         formatAge,
     };
 });

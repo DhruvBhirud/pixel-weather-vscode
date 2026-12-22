@@ -59,3 +59,11 @@ test("moonTimes reports polar always-up/down days", () => {
     }
     assert.ok(polar > 0);
 });
+
+test("meteorShower detects peak annual showers and returns null off-peak", () => {
+    const perseids = A.meteorShower(new Date(Date.UTC(2026, 7, 12)));
+    assert.ok(perseids && perseids.name === "Perseids" && perseids.intensity === 1);
+    const geminids = A.meteorShower(new Date(Date.UTC(2026, 11, 14)));
+    assert.ok(geminids && geminids.name === "Geminids" && geminids.intensity === 1);
+    assert.equal(A.meteorShower(new Date(Date.UTC(2026, 2, 10))), null);
+});

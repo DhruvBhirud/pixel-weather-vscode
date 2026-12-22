@@ -48,8 +48,10 @@
     let PS = 3;
     let settings = {
         pixelSize: 3, showInfo: true, forceWeather: "auto", forceTime: "auto",
-        sky: "realistic", motion: "auto", season: "auto",
+        sky: "realistic", biome: "auto", prop: "auto", windUnits: "auto",
+        motion: "auto", season: "auto", soundEnabled: false, soundVolume: 0.35,
     };
+    let detailsPinned = false;
     let data = null;
     let loading = false;
     let offline = false;
@@ -250,9 +252,83 @@
         return SH.seasonFor(new Date(Date.now() + utcOffsetMs()), location().lat);
     }
 
+    // ---------- retro palettes ----------
+    const RETRO_PALETTES = {
+        gameboy: [[15, 56, 15], [48, 98, 48], [139, 172, 15], [155, 188, 15]],
+        pico8: [
+            [0, 0, 0], [29, 43, 83], [126, 37, 83], [0, 135, 81],
+            [171, 82, 54], [95, 87, 79], [194, 195, 199], [255, 241, 232],
+            [255, 0, 77], [255, 163, 0], [255, 236, 39], [0, 228, 54],
+            [41, 173, 255], [131, 118, 156], [255, 119, 168], [255, 204, 170],
+        ],
+        sakura: [
+            [38, 28, 54], [82, 54, 92], [148, 90, 128], [218, 140, 168],
+            [248, 196, 212], [255, 238, 244], [120, 138, 128], [186, 204, 174],
+            [250, 224, 170], [116, 144, 186],
+        ],
+        nord: [
+            [46, 52, 64], [59, 66, 82], [67, 76, 94], [76, 86, 106],
+            [129, 161, 193], [136, 192, 208], [143, 188, 187], [216, 222, 233],
+            [229, 233, 240], [236, 239, 244], [163, 190, 140], [235, 203, 139],
+            [208, 135, 112], [191, 97, 106], [180, 142, 173],
+        ],
+    };
+    const BAYER2 = [[0, 2], [3, 1]];
+
+    function applyRetroPalette(name) {
+        const pal = RETRO_PALETTES[name];
+        if (!pal || W <= 0 || H <= 0) return;
+        const img = ctx.getImageData(0, 0, W, H);
+        const d = img.data;
+        const isGB = name === "gameboy";
+        for (let y = 0; y < H; y++) {
+            for (let x = 0; x < W; x++) {
+                const i = (y * W + x) * 4;
+                if (d[i + 3] < 10) continue;
+                const dither = (BAYER2[y & 1][x & 1] - 1.5) * (isGB ? 18 : 8);
+                const r = d[i] + dither, g = d[i + 1] + dither, b = d[i + 2] + dither;
+                if (isGB) {
+                    const lum = clamp((0.299 * r + 0.587 * g + 0.114 * b) / 255, 0, 1);
+                    const p = pal[Math.min(3, Math.floor(lum * 3.99))];
+                    d[i] = p[0]; d[i + 1] = p[1]; d[i + 2] = p[2];
+                } else {
+                    let best = pal[0], bestD = Infinity;
+                    for (let k = 0; k < pal.length; k++) {
+                        const p = pal[k];
+                        const dist = (r - p[0]) * (r - p[0]) + (g - p[1]) * (g - p[1]) + (b - p[2]) * (b - p[2]);
+                        if (dist < bestD) { bestD = dist; best = p; }
+                    }
+                    d[i] = best[0]; d[i + 1] = best[1]; d[i + 2] = best[2];
+                }
+            }
+        }
+        ctx.putImageData(img, 0, 0);
+    }
+
+    // ---------- biomes & cozy props ----------
+    function currentBiome() {
+        if (settings.biome && settings.biome !== "auto") return settings.biome;
+        const loc = location();
+        return SH.biomeFor(loc.lat, loc.lon);
+    }
+
+    function currentProp() {
+        const p = settings.prop || "auto";
+        if (p !== "auto") return p;
+        const b = currentBiome();
+        if (b === "city") return "none";
+        if (b === "desert") return "tent";
+        if (b === "coastal") return "none";
+        const loc = location();
+        return (Math.abs(Math.round(loc.lat * 10 + loc.lon * 10)) % 3 === 0) ? "tent" : "cabin";
+    }
+
     // ---------- terrain ----------
     let back = [], front = [], hills = [], stars = [], trees = [], accents = [];
+    let buildings = [], cacti = [], puddles = [], prop = null;
+    let smoke = [], fireflies = [];
     let backMax = 1, frontMax = 1;
+    let waterY = 0;
 
     function ridge(rnd, spacing, minH, maxH, sMin, sMax, jitter) {
         const count = Math.max(2, Math.round(W / spacing)) + 2;
@@ -281,16 +357,41 @@
 
     function genTerrain() {
         const loc = location();
+        const biome = currentBiome();
         const seed = Math.round(loc.lat * 1000) * 31 + Math.round(loc.lon * 1000);
         const rnd = mulberry32(seed);
-        back = ridge(rnd, 26, H * 0.32, H * 0.55, 0.55, 1.1, 2);
-        front = ridge(rnd, 18, H * 0.18, H * 0.36, 0.5, 1.0, 2);
+        if (biome === "desert") {
+            back = ridge(rnd, 32, H * 0.2, H * 0.36, 0.32, 0.55, 1);
+            front = ridge(rnd, 24, H * 0.14, H * 0.26, 0.26, 0.48, 1);
+        } else if (biome === "alpine") {
+            back = ridge(rnd, 20, H * 0.4, H * 0.64, 0.75, 1.35, 2);
+            front = ridge(rnd, 16, H * 0.24, H * 0.44, 0.65, 1.15, 2);
+        } else if (biome === "coastal") {
+            back = ridge(rnd, 28, H * 0.18, H * 0.34, 0.45, 0.8, 1);
+            front = ridge(rnd, 22, H * 0.12, H * 0.22, 0.35, 0.65, 1);
+            // Flatten right side into open ocean.
+            for (let x = Math.floor(W * 0.45); x < W; x++) {
+                const fade = clamp(1 - (x - W * 0.45) / (W * 0.22), 0, 1);
+                back[x] = Math.round(back[x] * fade);
+                front[x] = Math.round(front[x] * fade);
+            }
+        } else {
+            back = ridge(rnd, 26, H * 0.32, H * 0.55, 0.55, 1.1, 2);
+            front = ridge(rnd, 18, H * 0.18, H * 0.36, 0.5, 1.0, 2);
+        }
         const f1 = lerp(0.04, 0.09, rnd()), f2 = lerp(0.12, 0.2, rnd());
         const p1 = rnd() * 6, p2 = rnd() * 6;
-        const hb = Math.max(2, H * 0.09);
+        const hb = Math.max(2, H * (biome === "coastal" ? 0.11 : 0.09));
+        waterY = biome === "coastal" ? Math.round(H - hb * 0.78) : 0;
         hills = new Array(W);
         for (let x = 0; x < W; x++) {
-            hills[x] = Math.max(1, Math.round(hb + Math.sin(x * f1 + p1) * H * 0.03 + Math.sin(x * f2 + p2) * H * 0.015));
+            if (biome === "coastal" && x > W * 0.42) {
+                const shore = clamp((x - W * 0.42) / (W * 0.12), 0, 1);
+                const landH = hb + Math.sin(x * f1 + p1) * H * 0.02;
+                hills[x] = Math.max(1, Math.round(lerp(landH, H - waterY, shore)));
+            } else {
+                hills[x] = Math.max(1, Math.round(hb + Math.sin(x * f1 + p1) * H * (biome === "desert" ? 0.04 : 0.03) + Math.sin(x * f2 + p2) * H * 0.015));
+            }
         }
         backMax = Math.max(1, ...back);
         frontMax = Math.max(1, ...front);
@@ -299,17 +400,69 @@
         for (let i = 0; i < n; i++) {
             stars.push({ x: Math.floor(rnd() * W), y: Math.floor(rnd() * H * 0.6), ph: rnd() * 6.28, b: 0.4 + rnd() * 0.6 });
         }
-        trees = [];
-        const scale = clamp(H / 60, 0.7, 1.6);
-        for (let x = 2 + Math.floor(rnd() * 6); x < W - 2; x += 4 + Math.floor(rnd() * 10)) {
-            if (rnd() < 0.75) {
-                trees.push({ x, h: Math.round(lerp(3, 6, rnd()) * scale), pine: rnd() < 0.5, ph: rnd() * 6.28, k: rnd(), shake: 0 });
+
+        // Biome-specific structures: city skyline & desert cacti.
+        buildings = [];
+        if (biome === "city") {
+            let bx = 0;
+            while (bx < W) {
+                const bw = 5 + Math.floor(rnd() * 8);
+                const bh = Math.round(lerp(H * 0.16, H * 0.46, rnd()));
+                const wins = [];
+                for (let wy = 3; wy < bh - 2; wy += 3) {
+                    for (let wx = 1; wx < bw - 1; wx += 2) {
+                        if (rnd() < 0.72) wins.push({ wx, wy, ph: rnd() * 6.28, lit: rnd() < 0.68, warm: rnd() < 0.75 });
+                    }
+                }
+                buildings.push({ x: bx, w: bw, h: bh, ant: rnd() < 0.35 ? 2 + Math.floor(rnd() * 4) : 0, wins });
+                bx += bw + Math.floor(rnd() * 2);
             }
         }
+        cacti = [];
+        if (biome === "desert") {
+            for (let x = 5; x < W - 5; x += 10 + Math.floor(rnd() * 14)) {
+                if (rnd() < 0.7) cacti.push({ x, h: 4 + Math.floor(rnd() * 4), left: rnd() < 0.85, right: rnd() < 0.85 });
+            }
+        }
+
+        trees = [];
+        if (biome !== "desert" && biome !== "city") {
+            const scale = clamp(H / 60, 0.7, 1.6);
+            const stepMin = biome === "alpine" ? 3 : 4;
+            const stepMax = biome === "alpine" ? 7 : 10;
+            const xEnd = biome === "coastal" ? Math.floor(W * 0.4) : W - 2;
+            for (let x = 2 + Math.floor(rnd() * 6); x < xEnd; x += stepMin + Math.floor(rnd() * stepMax)) {
+                if (rnd() < (biome === "alpine" ? 0.85 : 0.75)) {
+                    trees.push({ x, h: Math.round(lerp(3, 6, rnd()) * scale), pine: biome === "alpine" ? rnd() < 0.92 : rnd() < 0.5, ph: rnd() * 6.28, k: rnd(), shake: 0 });
+                }
+            }
+        }
+
         accents = [];
         for (let x = 0; x < W; x++) {
+            if (biome === "coastal" && x > W * 0.44) continue;
             if (rnd() < 0.35) accents.push({ x, dy: Math.floor(rnd() * 2), k: rnd(), c: rnd() });
         }
+
+        // Puddles on flat-ish land columns.
+        puddles = [];
+        if (biome !== "desert" && biome !== "coastal") {
+            for (let x = 8; x < W - 10; x += 18 + Math.floor(rnd() * 22)) {
+                if (rnd() < 0.7) puddles.push({ x, w: 3 + Math.floor(rnd() * 4), ripple: 0 });
+            }
+        }
+
+        // Cozy foreground prop (cabin or tent).
+        const pk = currentProp();
+        if (pk === "none" || W < 28) {
+            prop = null;
+        } else {
+            const px = Math.round(clamp(lerp(W * 0.2, W * 0.42, rnd()), 10, W - 12));
+            prop = { kind: pk, x: px };
+        }
+        smoke = [];
+        fireflies = [];
+
         snowClear = new Float32Array(W);
         fogClear = new Float32Array(W);
         terrainKey = "";
@@ -354,9 +507,10 @@
     let terrainKey = "";
 
     function renderTerrain(env) {
+        const biome = currentBiome();
         const key = [W, H, Math.round(env.light * 40), Math.round(snowCover * 30), Math.round(env.gloomAmt * 10),
             Math.round(cur.fog * 10), env.skyBot.map((v) => v >> 3).join("."), env.tint.map((v) => v >> 3).join("."),
-            env.season, snowClearVer].join("|");
+            env.season, biome, snowClearVer].join("|");
         if (key === terrainKey) return;
         terrainKey = key;
         tCanvas.width = W;
@@ -372,10 +526,27 @@
         };
         const capBase = env.tempC > 18 ? 0.93 : env.tempC > 8 ? 0.84 : 0.74;
         const S = SEASONS[env.season] || SEASONS.summer;
+        let backBase = [128, 140, 166], backRim = [184, 194, 214];
+        let frontBase = [84, 94, 116], frontRim = [128, 138, 160];
+        let hillBase = S.hill;
+        if (biome === "desert") {
+            backBase = [194, 146, 98]; backRim = [228, 184, 130];
+            frontBase = [174, 120, 72]; frontRim = [214, 162, 102];
+            hillBase = [198, 148, 86];
+        } else if (biome === "alpine") {
+            backBase = [110, 126, 152]; backRim = [178, 194, 218];
+            frontBase = [70, 82, 102]; frontRim = [122, 136, 158];
+            hillBase = env.season === "winter" ? [88, 92, 98] : [52, 86, 56];
+        } else if (biome === "city") {
+            backBase = [78, 84, 102]; backRim = [116, 122, 142];
+            frontBase = [56, 60, 76]; frontRim = [92, 98, 114];
+            hillBase = [58, 60, 68];
+        }
+        const noCaps = biome === "desert" || biome === "city";
         const layers = [
-            { h: back, base: [128, 140, 166], rim: [184, 194, 214], snow: [238, 242, 250], aerial: 0.35, fog: 0.55, cap: backMax * (capBase - 0.4 * snowCover) },
-            { h: front, base: [84, 94, 116], rim: [128, 138, 160], snow: [226, 232, 242], aerial: 0.14, fog: 0.4, cap: frontMax * (capBase + 0.04 - 0.5 * snowCover) },
-            { h: hills, base: S.hill, rim: mul(S.hill, 1.35), snow: [220, 226, 236], aerial: 0, fog: 0.22, cap: Infinity },
+            { h: back, base: backBase, rim: backRim, snow: [238, 242, 250], aerial: 0.35, fog: 0.55, cap: noCaps ? Infinity - 1 : backMax * (capBase - (biome === "alpine" ? 0.25 : 0) - 0.4 * snowCover) },
+            { h: front, base: frontBase, rim: frontRim, snow: [226, 232, 242], aerial: 0.14, fog: 0.4, cap: noCaps ? Infinity - 1 : frontMax * (capBase + 0.04 - (biome === "alpine" ? 0.2 : 0) - 0.5 * snowCover) },
+            { h: hills, base: hillBase, rim: mul(hillBase, 1.32), snow: [220, 226, 236], aerial: 0, fog: 0.22, cap: Infinity },
         ];
         for (const ly of layers) {
             const base = prep(ly.base, ly.aerial, ly.fog);
@@ -389,7 +560,8 @@
             const isHills = ly.cap === Infinity;
             for (let x = 0; x < W; x++) {
                 // Ground snow on the hills, minus what has been swept away.
-                const groundSnow = isHills ? Math.round(snowCover * 3 * (1 - (snowClear[x] || 0))) : 0;
+                const groundSnow = isHills && biome !== "desert" && !(biome === "coastal" && x > W * 0.44)
+                    ? Math.round(snowCover * 3 * (1 - (snowClear[x] || 0))) : 0;
                 const h = hs[x];
                 if (h <= 0) continue;
                 const top = H - h;
@@ -399,7 +571,7 @@
                 tctx.fillStyle = cols[face];
                 tctx.fillRect(x, top, 1, h);
                 let snowDepth = 0;
-                if (ly.cap !== Infinity && h > ly.cap) snowDepth = Math.min(h, Math.round(h - ly.cap) + (x & 1));
+                if (ly.cap < Infinity - 1 && h > ly.cap) snowDepth = Math.min(h, Math.round(h - ly.cap) + (x & 1));
                 if (groundSnow > 0) snowDepth = groundSnow;
                 if (snowDepth > 0) {
                     tctx.fillStyle = face === "down" ? cols.snowShade : cols.snow;
@@ -410,7 +582,7 @@
             }
         }
         // Flowers / fallen leaves on the hills, hidden under snow.
-        if (S.accents.length) {
+        if (S.accents.length && biome !== "desert" && biome !== "city") {
             const accentCols = S.accents.map((c) => rgb(prep(c, 0, 0.22)));
             for (const a of accents) {
                 if (a.k >= S.rate) continue;
@@ -418,6 +590,172 @@
                 tctx.fillStyle = accentCols[Math.floor(a.c * accentCols.length)];
                 tctx.fillRect(a.x, H - hills[a.x] + 1 + a.dy, 1, 1);
             }
+        }
+    }
+
+    function drawCity(env) {
+        if (!buildings.length) return;
+        const body = rgb(mix(tint(mul([40, 44, 58], env.light), env.tint, 0.55), [190, 195, 200], cur.fog * 0.35));
+        const edge = rgb(mix(tint(mul([62, 68, 86], env.light), env.tint, 0.55), [190, 195, 200], cur.fog * 0.35));
+        const nightOn = clamp((0.72 - env.light) / 0.35, 0, 1);
+        const groundY = H - 2;
+        for (const b of buildings) {
+            const top = groundY - b.h;
+            ctx.fillStyle = body;
+            ctx.fillRect(b.x, top, b.w, b.h + 2);
+            ctx.fillStyle = edge;
+            ctx.fillRect(b.x, top, b.w, 1);
+            if (b.ant > 0) {
+                ctx.fillRect(b.x + (b.w >> 1), top - b.ant, 1, b.ant);
+                if (nightOn > 0.2 && Math.sin(time * 2.5 + b.x) > 0) {
+                    ctx.fillStyle = "rgb(255,70,70)";
+                    ctx.fillRect(b.x + (b.w >> 1), top - b.ant, 1, 1);
+                }
+            }
+            if (nightOn > 0.05) {
+                for (const w of b.wins) {
+                    if (!w.lit) continue;
+                    const flick = 0.8 + 0.2 * Math.sin(time * 0.5 + w.ph);
+                    ctx.fillStyle = w.warm
+                        ? rgba([255, 224, 132], nightOn * flick)
+                        : rgba([170, 218, 255], nightOn * 0.85 * flick);
+                    ctx.fillRect(b.x + w.wx, top + w.wy, 1, 1);
+                }
+            }
+        }
+    }
+
+    function drawCacti(env) {
+        if (!cacti.length) return;
+        const c1 = rgb(mix(tint(mul([78, 128, 66], env.light), env.tint, 0.55), [190, 195, 200], cur.fog * 0.2));
+        const c2 = rgb(mix(tint(mul([54, 96, 48], env.light), env.tint, 0.55), [190, 195, 200], cur.fog * 0.2));
+        for (const c of cacti) {
+            const base = H - hills[c.x];
+            ctx.fillStyle = c1;
+            ctx.fillRect(c.x, base - c.h, 1, c.h);
+            ctx.fillStyle = c2;
+            if (c.left) { ctx.fillRect(c.x - 1, base - c.h + 2, 1, 1); ctx.fillRect(c.x - 2, base - c.h + 1, 1, 2); }
+            if (c.right) { ctx.fillRect(c.x + 1, base - c.h + 3, 1, 1); ctx.fillRect(c.x + 2, base - c.h + 2, 1, 2); }
+        }
+    }
+
+    function drawWater(env, sun, moon) {
+        if (currentBiome() !== "coastal" || !waterY) return;
+        const startX = Math.floor(W * 0.44);
+        const wCol = mix(env.skyBot, mul([32, 86, 146], env.light), 0.65);
+        const deepC = mul(wCol, 0.72);
+        for (let y = waterY; y < H; y++) {
+            const t = (y - waterY) / Math.max(1, H - waterY);
+            ctx.fillStyle = rgb(mix(wCol, deepC, t));
+            const sx = y === waterY ? startX + 1 : startX;
+            ctx.fillRect(sx, y, W - sx, 1);
+        }
+        // Subtle animated pixel wave glints.
+        const glint = rgb(mix(wCol, [245, 250, 255], 0.35 + 0.25 * env.light));
+        ctx.fillStyle = glint;
+        for (let y = waterY + 1; y < H; y += 2) {
+            const off = Math.round(Math.sin(time * 2 + y * 0.9) * 3);
+            for (let x = startX + 2 + ((y * 7 + off) % 9); x < W - 1; x += 11) {
+                ctx.fillRect(x, y, 2, 1);
+            }
+        }
+        // Sun & moon vertical shimmering reflections.
+        const drawRefl = (body, col, strength) => {
+            if (!body || body.x < startX - 2) return;
+            for (let y = waterY; y < H; y++) {
+                const t = (y - waterY) / Math.max(1, H - waterY);
+                const wave = Math.sin(time * 3.2 + y * 1.4) * (1 + t * 2.5);
+                const rw = Math.max(1, Math.round((1 - t * 0.45) * (body.r || 3)));
+                ctx.fillStyle = rgba(col, strength * (1 - t * 0.65));
+                ctx.fillRect(Math.round(body.x + wave - rw * 0.5), y, rw, 1);
+            }
+        };
+        if (sun) drawRefl({ x: sun.x, r: 4 }, [255, 224, 128], 0.5 * sun.vis);
+        if (moon) drawRefl(moon, [232, 236, 218], 0.42 * (1 - env.light * 0.5));
+    }
+
+    function drawPuddles(env) {
+        if (!puddles.length) return;
+        const wet = clamp(cur.rain * 2 + (data && data.recentRain ? 0.55 : 0), 0, 1);
+        const icy = cur.icy > 0.5 || (wet > 0.1 && env.tempC <= 0);
+        if (wet < 0.08 && !icy) return;
+        const baseC = icy ? [196, 226, 248] : mix(env.skyBot, [110, 150, 200], 0.55);
+        for (const p of puddles) {
+            if (snowCover * (1 - (snowClear[p.x] || 0)) > 0.45 && !icy) continue;
+            const y = H - hills[clamp(p.x, 0, W - 1)];
+            ctx.fillStyle = rgba(baseC, icy ? 0.72 : wet * 0.65);
+            ctx.fillRect(p.x, y, p.w, 1);
+            if (cur.rain > 0.15 && Math.sin(time * 6 + p.x) > 0.65) {
+                ctx.fillStyle = rgba([255, 255, 255], 0.5);
+                ctx.fillRect(p.x + Math.floor(p.w / 2), y - 1, 1, 1);
+            }
+        }
+    }
+
+    function drawProp(env) {
+        if (!prop) return;
+        const base = H - hills[clamp(prop.x, 0, W - 1)];
+        const litWin = clamp((0.76 - env.light) / 0.35, 0, 1);
+        const shade = (c) => rgb(mix(tint(mul(c, env.light), env.tint, 0.55), [190, 195, 200], cur.fog * 0.2));
+        if (prop.kind === "cabin") {
+            const x = prop.x - 4;
+            // Walls
+            ctx.fillStyle = shade([126, 86, 56]);
+            ctx.fillRect(x, base - 4, 8, 4);
+            // Chimney
+            ctx.fillStyle = shade([94, 92, 98]);
+            ctx.fillRect(x + 6, base - 8, 2, 4);
+            // Roof
+            ctx.fillStyle = shade([148, 56, 48]);
+            ctx.fillRect(x - 1, base - 5, 10, 1);
+            ctx.fillRect(x, base - 6, 8, 1);
+            ctx.fillRect(x + 1, base - 7, 6, 1);
+            if (snowCover > 0.15) {
+                ctx.fillStyle = shade([238, 242, 250]);
+                ctx.fillRect(x + 1, base - 7, 6, 1);
+                ctx.fillRect(x, base - 6, 4, 1);
+            }
+            // Door
+            ctx.fillStyle = shade([74, 46, 28]);
+            ctx.fillRect(x + 1, base - 3, 2, 3);
+            // Window (glows warmly at dusk/night)
+            ctx.fillStyle = litWin > 0.1 ? rgb(mix([80, 96, 118], [255, 214, 110], litWin)) : shade([110, 146, 178]);
+            ctx.fillRect(x + 4, base - 3, 2, 2);
+            if (litWin > 0.35) {
+                ctx.fillStyle = rgba([255, 200, 90], litWin * 0.22);
+                ctx.fillRect(x + 3, base - 4, 4, 4);
+            }
+        } else if (prop.kind === "tent") {
+            const x = prop.x - 3;
+            // A-frame tent
+            ctx.fillStyle = shade([210, 128, 58]);
+            ctx.fillRect(x, base - 1, 7, 1);
+            ctx.fillRect(x + 1, base - 2, 5, 1);
+            ctx.fillRect(x + 2, base - 3, 3, 1);
+            ctx.fillRect(x + 3, base - 4, 1, 1);
+            // Glowing door flap
+            ctx.fillStyle = litWin > 0.1 ? rgb(mix([82, 50, 28], [255, 198, 92], litWin)) : shade([92, 52, 28]);
+            ctx.fillRect(x + 3, base - 2, 1, 2);
+            // Campfire beside tent
+            const fx = x + 9;
+            ctx.fillStyle = shade([78, 50, 32]);
+            ctx.fillRect(fx - 1, base - 1, 3, 1);
+            const fl = Math.sin(time * 14) > 0;
+            ctx.fillStyle = fl ? "rgb(255,190,60)" : "rgb(255,120,40)";
+            ctx.fillRect(fx, base - 2, 1, 1);
+            if (fl) {
+                ctx.fillStyle = "rgb(255,235,120)";
+                ctx.fillRect(fx, base - 3, 1, 1);
+            }
+            if (litWin > 0.2) {
+                ctx.fillStyle = rgba([255, 160, 60], 0.16 * litWin);
+                ctx.fillRect(fx - 2, base - 3, 5, 3);
+            }
+        }
+        // Drifting chimney / campfire smoke.
+        for (const s of smoke) {
+            ctx.fillStyle = rgba([215, 220, 228], s.life * 0.45);
+            ctx.fillRect(Math.round(s.x), Math.round(s.y), s.sz, s.sz);
         }
     }
 
@@ -701,6 +1039,7 @@
         secondFlash = 0.12;
         let x = atX != null ? clamp(Math.round(atX), 0, W - 1) : Math.floor(rand(W * 0.1, W * 0.9));
         if (window.PW_PETS) window.PW_PETS.startle(x);
+        if (window.PW_AUDIO) window.PW_AUDIO.thunder(Math.max(0.4, cur.thunder));
         let y = Math.max(1, Math.floor(deckBottom));
         const pts = [];
         const ground = (xx) => H - Math.max(front[clamp(xx, 0, W - 1)] || 0, hills[clamp(xx, 0, W - 1)] || 0);
@@ -840,6 +1179,16 @@
     /** What a click does depends on what is under it. */
     function handleClick(x, y) {
         const env = lastEnv || { star: 0, light: 1 };
+        if (prop && Math.abs(x - prop.x) < 8 && Math.abs(y - (surfaceAt(prop.x) - 3)) < 7) {
+            const sy = surfaceAt(prop.x) - (prop.kind === "cabin" ? 8 : 3);
+            for (let i = 0; i < 6; i++) {
+                smoke.push({ x: prop.x + (prop.kind === "cabin" ? 2 : 6) + rand(-1, 1), y: sy, vx: rand(-2, 2), vy: -rand(4, 9), life: 1, sz: 1 });
+            }
+            if (prop.kind === "tent") {
+                sparkle(prop.x + 6, surfaceAt(prop.x) - 2, [[255, 220, 100], [255, 130, 40]], 10);
+            }
+            return;
+        }
         if (birds.some((b) => Math.hypot(b.x - x, b.y - y) < 5)) { scareBirds(x, y, 12); return; }
         const t = treeAt(x, y);
         if (t) { shakeTree(t); return; }
@@ -1019,6 +1368,48 @@
         updatePrecip(dt);
         updateInteraction(dt);
         if (window.PW_PETS) window.PW_PETS.tick(dt);
+        if (window.PW_AUDIO) {
+            window.PW_AUDIO.update({
+                rain: cur.rain, drizzle: cur.drizzle, wind: cur.wind * gust,
+                thunder: cur.thunder, snow: cur.snow,
+                night: lastEnv ? lastEnv.star > 0.5 : false,
+                tempC: tC,
+            });
+        }
+
+        // Cozy chimney / campfire smoke
+        if (prop && Math.random() < dt * (prop.kind === "cabin" ? 2.4 : 2.0)) {
+            const py = surfaceAt(prop.x);
+            smoke.push({
+                x: prop.x + (prop.kind === "cabin" ? 2.5 : 6),
+                y: py - (prop.kind === "cabin" ? 8 : 3),
+                vx: (cur.wind * gust) * 0.16 + rand(-1, 1),
+                vy: -rand(3.5, 6.5),
+                life: 1,
+                sz: 1,
+            });
+        }
+        for (let i = smoke.length - 1; i >= 0; i--) {
+            const s = smoke[i];
+            s.x += (s.vx + cur.wind * 0.1) * dt;
+            s.y += s.vy * dt;
+            s.life -= dt * 0.48;
+            if (s.life <= 0) smoke.splice(i, 1);
+        }
+
+        // Fireflies on calm warm nights.
+        const calmWarmNight = lastEnv && lastEnv.light < 0.45 && cur.rain < 0.08 && cur.snow < 0.05 && Math.abs(cur.wind) < 25 && tC > 12;
+        if (calmWarmNight && fireflies.length < Math.max(4, Math.round(W / 18)) && Math.random() < dt * 2) {
+            const fx = rand(4, W - 4);
+            fireflies.push({ x: fx, y: surfaceAt(fx) - rand(2, 12), ph: rand(0, 6.28), vx: rand(-3, 3), vy: rand(-1.5, 1.5), life: rand(4, 10) });
+        }
+        for (let i = fireflies.length - 1; i >= 0; i--) {
+            const f = fireflies[i];
+            f.x += f.vx * dt;
+            f.y += (f.vy + Math.sin(time * 2 + f.ph) * 2) * dt;
+            f.life -= dt * (calmWarmNight ? 1 : 3);
+            if (f.life <= 0 || f.x < 1 || f.x > W - 1) fireflies.splice(i, 1);
+        }
 
         // Lightning
         if (cur.thunder > 0.3) {
@@ -1056,12 +1447,14 @@
         }
         birds = birds.filter((b) => b.x > -20 && b.x < W + 20 && b.y > -10);
 
-        // Shooting stars on clear nights.
+        // Shooting stars on clear nights (boosted during annual meteor showers).
+        const shower = AS.meteorShower ? AS.meteorShower(new Date(Date.now() + utcOffsetMs())) : null;
         if (env && env.star > 0.7 && cur.cloud < 0.35) {
             shootTimer -= dt;
             if (shootTimer <= 0 && !shooting) {
-                shooting = { x: rand(W * 0.2, W), y: rand(0, H * 0.25), vx: -rand(40, 70), vy: rand(12, 22), life: 0.6 };
-                shootTimer = rand(12, 35);
+                shooting = { x: rand(W * 0.2, W), y: rand(0, H * 0.25), vx: -rand(40, 70), vy: rand(12, 22), life: shower ? 0.75 : 0.6 };
+                const baseWait = shower ? rand(2.5, 7) / shower.intensity : rand(12, 35);
+                shootTimer = baseWait;
             }
         }
         if (shooting) {
@@ -1177,7 +1570,22 @@
 
         renderTerrain(env);
         ctx.drawImage(tCanvas, 0, 0);
-        drawTrees(env);
+        const biome = currentBiome();
+        if (biome === "city") drawCity(env);
+        else if (biome === "desert") drawCacti(env);
+        else {
+            drawTrees(env);
+            if (biome === "coastal") drawWater(env, sun, lastMoon);
+        }
+        drawPuddles(env);
+        drawProp(env);
+
+        // Fireflies
+        for (const f of fireflies) {
+            const pulse = 0.25 + 0.75 * Math.pow(0.5 + 0.5 * Math.sin(time * 4 + f.ph), 2);
+            ctx.fillStyle = rgba([230, 255, 118], pulse * Math.min(1, f.life));
+            ctx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1);
+        }
 
         // Birds
         if (birds.length) {
@@ -1266,6 +1674,18 @@
             ctx.fillStyle = `rgba(235,240,255,${(flash * 0.45).toFixed(2)})`;
             ctx.fillRect(0, 0, W, H);
         }
+
+        // Subtle heat shimmer on very hot sunny days.
+        if (mode === "full" && env.tempC >= 33 && env.light > 0.7 && cur.rain < 0.05 && W > 0 && H > 16) {
+            const hy = Math.max(0, Math.round(H * 0.62));
+            for (let y = hy; y < H - 2; y += 3) {
+                const shift = Math.round(Math.sin(time * 5 + y * 0.8) * 1);
+                if (shift !== 0) ctx.drawImage(canvas, 0, y, W, 1, shift, y, W, 1);
+            }
+        }
+
+        // Retro color palette post-process (gameboy, pico8, sakura, nord).
+        if (RETRO_PALETTES[settings.sky]) applyRetroPalette(settings.sky);
 
         if (window.PW_PETS) window.PW_PETS.render();
     }
@@ -1496,6 +1916,48 @@
         return cell;
     }
 
+    function drawSparkline(parent, hours) {
+        if (!hours || hours.length < 2) return;
+        const slice = hours.slice(0, 12);
+        const w = 156, h = 28;
+        const c = el("canvas", "sparkline");
+        c.width = w;
+        c.height = h;
+        const g = c.getContext("2d");
+        const temps = slice.map((x) => x.temp);
+        const minT = Math.min(...temps);
+        const maxT = Math.max(...temps);
+        const span = Math.max(1, maxT - minT);
+        const stepX = w / slice.length;
+        // Precipitation probability bars underneath.
+        slice.forEach((hr, i) => {
+            const pop = hr.pop || 0;
+            if (pop >= 10) {
+                const bh = Math.max(1, Math.round((pop / 100) * (h * 0.55)));
+                g.fillStyle = "rgba(110, 175, 255, 0.45)";
+                g.fillRect(Math.round(i * stepX + 1), h - bh, Math.max(2, Math.floor(stepX - 2)), bh);
+            }
+        });
+        // Crisp pixel temperature curve.
+        g.fillStyle = "#ffd65c";
+        slice.forEach((hr, i) => {
+            const x = Math.round(i * stepX + stepX / 2);
+            const y = Math.round(h - 4 - ((hr.temp - minT) / span) * (h - 9));
+            g.fillRect(x - 1, y - 1, 2, 2);
+            if (i > 0) {
+                const px = Math.round((i - 1) * stepX + stepX / 2);
+                const py = Math.round(h - 4 - ((slice[i - 1].temp - minT) / span) * (h - 9));
+                const steps = Math.max(Math.abs(x - px), Math.abs(y - py));
+                for (let s = 1; s < steps; s++) {
+                    g.fillRect(Math.round(lerp(px, x, s / steps)), Math.round(lerp(py, y, s / steps)), 1, 1);
+                }
+            }
+        });
+        const wrap = el("div", "sparkline-wrap");
+        wrap.appendChild(c);
+        parent.appendChild(wrap);
+    }
+
     function buildDetails() {
         const det = $("details");
         det.textContent = "";
@@ -1508,14 +1970,19 @@
         const mt = AS.moonTimes(tm.dayStart, loc.lat, loc.lon);
         const phase = AS.phaseName(AS.moonIllumination(Date.now()).phase);
         const moonText = mt.alwaysUp ? "up all day" : mt.alwaysDown ? "down all day" : `${hmMs(mt.rise)} ↑  ${hmMs(mt.set)} ↓`;
+        const windText = SH.formatWind(data.windSpeed, settings.windUnits, data.units);
 
         const rows = [
             ["Feels like", `${Math.round(data.feels)}${data.units}`],
             ["High / Low", data.tMax != null ? `${Math.round(data.tMax)}° / ${Math.round(data.tMin)}°` : "–"],
             ["Humidity", `${data.humidity}%`],
-            ["Wind", `${Math.round(data.windSpeed)} km/h ${COMPASS[Math.round((data.windDir || 0) / 45) % 8]}`],
+            ["Wind", `${windText} ${COMPASS[Math.round((data.windDir || 0) / 45) % 8]}`],
             ["Clouds", `${data.cloudCover}%`],
         ];
+        if (data.pressure != null) rows.push(["Pressure", `${Math.round(data.pressure)} hPa`]);
+        if (data.visibility != null && data.visibility < 10000) {
+            rows.push(["Visibility", `${(data.visibility / 1000).toFixed(1)} km`]);
+        }
         if (data.uv != null) {
             const max = data.uvMax != null ? ` (max ${Math.round(data.uvMax)})` : "";
             rows.push(["UV", `${Math.round(data.uv)} · ${SH.uvCategory(data.uv)}${max}`]);
@@ -1523,6 +1990,8 @@
         if (data.aqi != null) rows.push(["Air", `${Math.round(data.aqi)} AQI · ${SH.aqiCategory(data.aqi)}`]);
         rows.push(["Sun", `${hm(data.sunrise)} ↑  ${hm(data.sunset)} ↓`]);
         rows.push(["Moon", `${moonText} · ${phase}`]);
+        const shower = AS.meteorShower ? AS.meteorShower(new Date(Date.now() + off)) : null;
+        if (shower) rows.push(["Meteors", `${shower.name} active`]);
         if (data.aurora > 0) {
             const kp = data.kp != null ? `Kp ${data.kp.toFixed(1)} · ` : "";
             rows.push(["Aurora", `${kp}${data.aurora > 0.6 ? "likely" : data.aurora > 0.25 ? "possible" : "faint chance"}`]);
@@ -1538,9 +2007,10 @@
         det.appendChild(grid);
 
         if (data.hours && data.hours.length) {
+            drawSparkline(det, data.hours);
             det.appendChild(el("div", "fc-title", "Next hours"));
             const fc = el("div", "fc");
-            for (const h of data.hours) {
+            for (const h of data.hours.slice(0, 6)) {
                 const pop = h.pop != null && h.pop >= 10 ? `${h.pop}%` : "";
                 fc.appendChild(forecastCell(h.time, h.code, h.isDay, `${Math.round(h.temp)}°`, pop));
             }
@@ -1571,11 +2041,12 @@
             const place = [loc.name, loc.country].filter(Boolean).join(", ");
             $("place").textContent = loc.approx ? `${place} (approx.)` : place;
             $("place").title = loc.approx
-                ? "Approximate: detected from your IP address (a VPN moves it). Click to set an exact location."
-                : "Click to set a location";
+                ? "Approximate: detected from your IP address (a VPN moves it). Click to switch location."
+                : "Click to switch location";
         } else {
             info.classList.add("hidden");
         }
+        info.classList.toggle("pinned", detailsPinned);
 
         const msg = $("msg");
         if (errorMsg) {
@@ -1606,6 +2077,7 @@
         $("details").classList.remove("hidden");
     }
     function hideDetailsSoon() {
+        if (detailsPinned) return;
         clearTimeout(hideTimer);
         hideTimer = setTimeout(() => $("details").classList.add("hidden"), 250);
     }
@@ -1613,6 +2085,13 @@
         $(id).addEventListener("mouseenter", showDetails);
         $(id).addEventListener("mouseleave", hideDetailsSoon);
     }
+    $("info").addEventListener("click", (e) => {
+        if (e.target && e.target.id === "place") return;
+        detailsPinned = !detailsPinned;
+        $("info").classList.toggle("pinned", detailsPinned);
+        if (detailsPinned) showDetails();
+        else $("details").classList.add("hidden");
+    });
     $("msg").addEventListener("click", () => { if (errorMsg || offline) vscode.postMessage({ type: "refresh" }); });
     $("place").addEventListener("click", () => vscode.postMessage({ type: "setLocation" }));
     if (reduceMq && reduceMq.addEventListener) reduceMq.addEventListener("change", () => { last = -1; });
@@ -1620,7 +2099,19 @@
     // ---------- messages ----------
     window.addEventListener("message", (e) => {
         const m = e.data;
-        if (!m || m.type !== "state") return;
+        if (!m) return;
+        if (m.type === "exportPng") {
+            const out = document.createElement("canvas");
+            const scale = Math.max(2, PS);
+            out.width = W * scale;
+            out.height = H * scale;
+            const og = out.getContext("2d");
+            og.imageSmoothingEnabled = false;
+            og.drawImage(canvas, 0, 0, out.width, out.height);
+            vscode.postMessage({ type: "savedPng", dataUrl: out.toDataURL("image/png") });
+            return;
+        }
+        if (m.type !== "state") return;
         const prev = settings;
         settings = { ...settings, ...m.settings };
         loading = m.loading;
@@ -1638,8 +2129,8 @@
             if (target.snow > 0.05 || (data && tempC() < -2)) snowCover = Math.max(snowCover, 0.5);
         }
         if (prev.pixelSize !== settings.pixelSize) { W = 0; H = 0; resize(); }
-        if (newSeed && newSeed !== seedKey) {
-            seedKey = newSeed;
+        if ((newSeed && newSeed !== seedKey) || prev.biome !== settings.biome || prev.prop !== settings.prop) {
+            if (newSeed) seedKey = newSeed;
             if (W > 0) { genTerrain(); populateClouds(); }
         }
         if (prev.motion !== settings.motion) last = -1;
@@ -1651,6 +2142,7 @@
             settle();
         }
         terrainKey = "";
+        if (window.PW_AUDIO) window.PW_AUDIO.configure({ enabled: settings.soundEnabled, volume: settings.soundVolume });
         if (window.PW_PETS) window.PW_PETS.configure(m.pets || { enabled: false, list: [] });
         updateOverlay();
         drawNow();
@@ -1663,8 +2155,15 @@
         env: () => ({
             night: lastEnv ? lastEnv.star > 0.6 : false,
             rain: cur.rain, snow: cur.snow, thunder: cur.thunder, wind: cur.wind * gust,
-            snowCover, hot: tempC() > 30,
+            snowCover, hot: tempC() > 30, tempC: tempC(), aurora: cur.aurora,
+            uv: data ? data.uv : null, propX: prop ? prop.x : null,
         }),
+        targets: () => {
+            const out = [];
+            for (const f of fireflies) out.push({ kind: "firefly", x: f.x, y: f.y });
+            for (const b of bits) if (b.land) out.push({ kind: "leaf", x: b.x, y: b.y });
+            return out;
+        },
         motion: () => motionMode(),
         clearSnow: (x, r) => clearSnowAt(x, r, 0.6),
         splash: (x) => groundTap(x, surfaceAt(x)),

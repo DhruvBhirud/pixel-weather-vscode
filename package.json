@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -122,6 +122,41 @@
         "command": "pixelWeather.togglePets",
         "title": "Toggle Anime Pets",
         "category": "Pixel Weather"
+      },
+      {
+        "command": "pixelWeather.toggleSound",
+        "title": "Toggle Ambient Sound",
+        "category": "Pixel Weather",
+        "icon": "$(unmute)"
+      },
+      {
+        "command": "pixelWeather.previewTime",
+        "title": "Preview Time of Day…",
+        "category": "Pixel Weather",
+        "icon": "$(clock)"
+      },
+      {
+        "command": "pixelWeather.previewBiome",
+        "title": "Preview a Biome…",
+        "category": "Pixel Weather",
+        "icon": "$(map)"
+      },
+      {
+        "command": "pixelWeather.switchLocation",
+        "title": "Switch Saved Location…",
+        "category": "Pixel Weather",
+        "icon": "$(bookmark)"
+      },
+      {
+        "command": "pixelWeather.saveCurrentLocation",
+        "title": "Save Current Location",
+        "category": "Pixel Weather"
+      },
+      {
+        "command": "pixelWeather.exportPng",
+        "title": "Save Snapshot as PNG…",
+        "category": "Pixel Weather",
+        "icon": "$(device-camera)"
       }
     ],
     "menus": {
@@ -142,14 +177,44 @@
           "group": "navigation@3"
         },
         {
-          "command": "pixelWeather.moveView",
+          "command": "pixelWeather.previewBiome",
           "when": "view == pixelWeather.scene",
           "group": "navigation@4"
+        },
+        {
+          "command": "pixelWeather.moveView",
+          "when": "view == pixelWeather.scene",
+          "group": "navigation@5"
+        },
+        {
+          "command": "pixelWeather.toggleSound",
+          "when": "view == pixelWeather.scene",
+          "group": "navigation@6"
         },
         {
           "command": "pixelWeather.useCurrentLocation",
           "when": "view == pixelWeather.scene",
           "group": "more@1"
+        },
+        {
+          "command": "pixelWeather.switchLocation",
+          "when": "view == pixelWeather.scene",
+          "group": "more@2"
+        },
+        {
+          "command": "pixelWeather.saveCurrentLocation",
+          "when": "view == pixelWeather.scene",
+          "group": "more@3"
+        },
+        {
+          "command": "pixelWeather.previewTime",
+          "when": "view == pixelWeather.scene",
+          "group": "more@4"
+        },
+        {
+          "command": "pixelWeather.exportPng",
+          "when": "view == pixelWeather.scene",
+          "group": "more@5"
         },
         {
           "command": "pixelWeather.moveToPanel",
@@ -218,14 +283,93 @@
           "type": "string",
           "enum": [
             "realistic",
-            "theme"
+            "theme",
+            "gameboy",
+            "pico8",
+            "sakura",
+            "nord"
           ],
           "enumDescriptions": [
             "Painted sky that follows the time of day and weather.",
-            "Transparent sky that blends with your VS Code theme (clouds, sun and mountains only)."
+            "Transparent sky that blends with your VS Code theme (clouds, sun and mountains only).",
+            "Retro 4-colour Game Boy green palette.",
+            "Classic PICO-8 16-colour pixel palette.",
+            "Soft pastel sakura palette.",
+            "Cool muted Nord palette."
           ],
           "default": "realistic",
-          "description": "Sky style."
+          "description": "Sky style or retro colour palette."
+        },
+        "pixelWeather.biome": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "meadow",
+            "alpine",
+            "desert",
+            "coastal",
+            "city"
+          ],
+          "default": "auto",
+          "markdownDescription": "Landscape biome (`auto` picks one from the location's latitude and climate)."
+        },
+        "pixelWeather.prop": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "cabin",
+            "tent",
+            "none"
+          ],
+          "default": "auto",
+          "markdownDescription": "Cozy foreground prop: `cabin` with lit window and wind-blown chimney smoke, `tent` with campfire, `auto` (picks based on location), or `none`."
+        },
+        "pixelWeather.windUnits": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "kmh",
+            "mph",
+            "ms"
+          ],
+          "default": "auto",
+          "description": "Wind speed unit. \"auto\" uses mph with Fahrenheit and km/h with Celsius."
+        },
+        "pixelWeather.sound.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Enable optional procedural ambient audio (rain, wind, distant thunder, night crickets). Synthesized locally via Web Audio API."
+        },
+        "pixelWeather.sound.volume": {
+          "type": "number",
+          "default": 0.35,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Master volume for ambient audio (0 to 1)."
+        },
+        "pixelWeather.alerts.enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show gentle heads-up notifications for upcoming rain/snow, high UV, poor air quality, or strong aurora activity."
+        },
+        "pixelWeather.savedLocations": {
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "query": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "query"
+            ]
+          },
+          "markdownDescription": "Favorite locations for quick switching via **Pixel Weather: Switch Saved Location…**."
         },
         "pixelWeather.season": {
           "type": "string",
@@ -327,6 +471,11 @@
           "minimum": 0.5,
           "maximum": 3,
           "description": "Sprite scale (1 = original pixel size). Pets are shrunk automatically to fit short views."
+        },
+        "pixelWeather.pets.localFolder": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Optional local folder containing `.gif`, `.png`, or `.webp` sprites to use offline instead of fetching from PokéAPI/GitHub."
         }
       }
     }

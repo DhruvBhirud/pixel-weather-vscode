@@ -190,3 +190,49 @@ test("formatAge", () => {
     assert.equal(S.formatAge(2 * 3600000), "2 h old");
     assert.equal(S.formatAge(3 * 86400000), "3 d old");
 });
+
+test("biomeFor picks climate-appropriate biomes deterministically", () => {
+    assert.equal(S.biomeFor(25.2, 55.3), "desert", "Dubai");
+    assert.equal(S.biomeFor(46.02, 7.75), "alpine", "Zermatt");
+    assert.equal(S.biomeFor(69.65, 18.96), "alpine", "Tromsø");
+    assert.equal(S.biomeFor(-33.87, 151.21), "coastal", "Sydney");
+    assert.equal(S.biomeFor(19.07, 72.88), "coastal", "Mumbai");
+    const valid = new Set(["meadow", "alpine", "desert", "coastal", "city"]);
+    const b1 = S.biomeFor(18.52, 73.85);
+    const b2 = S.biomeFor(18.52, 73.85);
+    assert.equal(b1, b2, "deterministic");
+    assert.ok(valid.has(b1));
+});
+
+test("formatWind converts km/h, mph, and m/s", () => {
+    assert.equal(S.formatWind(16, "kmh", "°C"), "16 km/h");
+    assert.equal(S.formatWind(16, "auto", "°C"), "16 km/h");
+    assert.equal(S.formatWind(16, "auto", "°F"), "10 mph");
+    assert.equal(S.formatWind(36, "ms", "°C"), "10.0 m/s");
+    assert.equal(S.formatWind(10, "mph", "°C"), "6 mph");
+});
+
+test("alertsFor derives upcoming precip, UV, AQI, and aurora alerts", () => {
+    const a = S.alertsFor({
+        code: 1,
+        uv: 8,
+        aqi: 165,
+        kp: 6.2,
+        aurora: 0.7,
+        hours: [{ time: "14:00", code: 61, pop: 80 }],
+    });
+    assert.equal(a.length, 4);
+    assert.ok(a.some((x) => x.text.includes("Rain")));
+    assert.ok(a.some((x) => x.text.includes("UV 8")));
+    assert.ok(a.some((x) => x.text.includes("AQI")));
+    assert.ok(a.some((x) => x.text.includes("Kp 6.2")));
+    assert.deepEqual(S.alertsFor(null), []);
+});
+
+test("isSpriteFile accepts safe image filenames only", () => {
+    assert.equal(S.isSpriteFile("cat.gif"), true);
+    assert.equal(S.isSpriteFile("fox.PNG"), true);
+    assert.equal(S.isSpriteFile("dog.webp"), true);
+    assert.equal(S.isSpriteFile("readme.txt"), false);
+    assert.equal(S.isSpriteFile("../evil.png"), false);
+});

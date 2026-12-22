@@ -136,5 +136,34 @@
         return out;
     }
 
-    return { moonPosition, moonIllumination, moonTimes, phaseName };
+    const METEOR_SHOWERS = [
+        { name: "Quadrantids", month: 1, peak: 4, halfWidth: 2, strength: 0.7 },
+        { name: "Lyrids", month: 4, peak: 22, halfWidth: 2, strength: 0.6 },
+        { name: "Eta Aquariids", month: 5, peak: 6, halfWidth: 3, strength: 0.65 },
+        { name: "Perseids", month: 8, peak: 12, halfWidth: 4, strength: 1.0 },
+        { name: "Orionids", month: 10, peak: 21, halfWidth: 3, strength: 0.65 },
+        { name: "Leonids", month: 11, peak: 17, halfWidth: 2, strength: 0.7 },
+        { name: "Geminids", month: 12, peak: 14, halfWidth: 3, strength: 1.0 },
+    ];
+
+    /**
+     * Active annual meteor shower for a date (UTC or location-local Date),
+     * or null when none is near peak. Returns { name, intensity } (0.25..1).
+     */
+    function meteorShower(date) {
+        if (!date) return null;
+        const m = date.getUTCMonth() + 1;
+        const d = date.getUTCDate();
+        for (const s of METEOR_SHOWERS) {
+            if (s.month !== m) continue;
+            const dist = Math.abs(d - s.peak);
+            if (dist <= s.halfWidth) {
+                const falloff = 1 - (dist / (s.halfWidth + 1)) * 0.7;
+                return { name: s.name, intensity: Math.max(0.25, +(s.strength * falloff).toFixed(2)) };
+            }
+        }
+        return null;
+    }
+
+    return { moonPosition, moonIllumination, moonTimes, phaseName, meteorShower };
 });

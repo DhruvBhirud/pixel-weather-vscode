@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0
+
+- Location-aware biomes (`pixelWeather.biome`): `meadow`, `alpine`, `desert`, `coastal` (with animated water & shimmering sun/moon reflections), and `city` (skyline with warm glowing windows at night).
+- Cozy foreground props (`pixelWeather.prop`): `cabin` with lit window and wind-blown chimney smoke, or `tent` with flickering campfire (clickable!).
+- Micro-effects: fireflies on calm warm nights, rain puddles with ripples (and icy sheen in freezing conditions), heat shimmer on hot sunny days, and annual meteor shower peaks in `astro.js`.
+- Retro colour palettes in `pixelWeather.sky`: `gameboy`, `pico8`, `sakura`, and `nord` with 2×2 Bayer dithering.
+- Optional procedural Web Audio ambient soundscape (`pixelWeather.sound.*` + title bar toggle).
+- Deeper anime pet interactions: greetings, huddling in storms/cold, hopping together during auroras, chasing fireflies/leaves, weather badges, and offline custom sprite folder (`pixelWeather.pets.localFolder`).
+- Saved/favorite locations switcher, opt-in heads-up alerts (`pixelWeather.alerts.enabled`), pinnable details panel with pixel temperature/precipitation sparkline, configurable wind units (`pixelWeather.windUnits`), pressure/visibility details, time-of-day preview command, and PNG snapshot export.
+
 ## 1.2.1
 
 - Pets are now called anime pets. Their settings moved to `pixelWeather.pets.*`

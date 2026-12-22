@@ -20,6 +20,7 @@ INCLUDE = [
     "media/astro.js",
     "media/scene.js",
     "media/pets.js",
+    "media/audio.js",
     "media/scene.css",
     "media/activity.svg",
     "media/icon.png",
