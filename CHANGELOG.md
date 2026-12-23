@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.1
+
+- AI mascots redrawn to look more like the assistants they are named after: Gemini's
+  four-point sparkle, Meta AI's gradient ring for Muse, the OpenAI knot for ChatGPT, the
+  GitHub Copilot goggles, Ollama's front-facing llama, DeepSeek's whale with its raised tail,
+  Hugging Face's hands, Le Chat in Mistral's colour bands, and Grok's slash through a ring.
+- Dark mascots (ChatGPT, Copilot) get a soft light edge so they stay visible at night and
+  against city buildings.
+
 ## 1.4.0
 
 - Built-in AI mascot pets: Claude, Gemini, Muse, ChatGPT, Copilot, Ollama, DeepSeek,
