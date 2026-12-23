@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -31,7 +31,9 @@
     "ambient",
     "sidebar",
     "anime",
-    "pet"
+    "pet",
+    "ai",
+    "mascot"
   ],
   "main": "./extension.js",
   "extensionKind": [
@@ -109,7 +111,7 @@
       },
       {
         "command": "pixelWeather.addPet",
-        "title": "Add an Anime Pet…",
+        "title": "Add a Pet…",
         "category": "Pixel Weather",
         "icon": "$(add)"
       },
@@ -447,7 +449,7 @@
         "pixelWeather.pets.enabled": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Anime pets: your chosen characters live in the scene as pets. Sprites load at runtime from a community sprite repository on GitHub."
+          "markdownDescription": "Pets live in the scene: built-in pixel AI mascots (Claude, Gemini, Muse, ChatGPT, Copilot and more, drawn locally, work offline) or anime characters whose sprites load at runtime from a community sprite repository on GitHub."
         },
         "pixelWeather.pets.names": {
           "type": "array",
@@ -458,7 +460,7 @@
           "default": [
             "25"
           ],
-          "markdownDescription": "Up to 6 pets by name or number, e.g. `[\"25\", \"133\"]`. Or use **Pixel Weather: Add an Anime Pet…**."
+          "markdownDescription": "Up to 6 pets: AI mascot names (`claude`, `gemini`, `muse`, `chatgpt`, `copilot`, `ollama`, `deepseek`, `huggingface`, `mistral`, `grok`, `clippy`, `perplexity`) or character names or numbers, e.g. `[\"claude\", \"gemini\", \"25\"]`. Or use **Pixel Weather: Add a Pet…**."
         },
         "pixelWeather.pets.altColors": {
           "type": "boolean",

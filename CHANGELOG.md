@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Built-in AI mascot pets: Claude, Gemini, Muse, ChatGPT, Copilot, Ollama, DeepSeek,
+  Hugging Face, Le Chat, Grok, Clippy and Perplexity, as original animated pixel art drawn
+  by the extension (no network, works offline). Add them by name in `pixelWeather.pets.names`
+  or with **Add a Pet…**, which now offers a picker.
+
 ## 1.3.1
 
 - Visual polish: organic shimmering coastal wave ripples, evergreen snow-capped alpine pines in winter, and cleaner retro palette quantization.

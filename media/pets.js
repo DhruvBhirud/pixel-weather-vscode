@@ -2,13 +2,14 @@
 // Each pet is an <img> laid over the canvas, so animated GIF sprites from the
 // community sprite repository play natively. The scene loop drives them through
 // PW_PETS.tick / render, and they read the landscape and weather through
-// window.PW_SCENE. Sprites load at runtime from raw.githubusercontent.com; none
-// are bundled with the extension.
+// window.PW_SCENE. Catalogue sprites load at runtime from raw.githubusercontent.com;
+// the built-in AI mascots (mascots.js) are drawn locally and need no network.
 (function () {
     "use strict";
 
     const layer = document.getElementById("pets");
     const SH = window.PW_SHARED;
+    const MASCOTS = window.PW_MASCOTS;
     const rand = (a, b) => a + Math.random() * (b - a);
     const cap = (s) => s.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
 
@@ -23,7 +24,7 @@
 
     function configure(c) {
         cfg = { enabled: !!c.enabled, list: c.list || [], altColors: !!c.altColors, size: c.size || 1 };
-        const key = JSON.stringify([cfg.enabled, cfg.list.map((p) => p.localSrc || p.id), cfg.altColors, cfg.size]);
+        const key = JSON.stringify([cfg.enabled, cfg.list.map((p) => p.localSrc || p.mascot || p.id), cfg.altColors, cfg.size]);
         if (key === cfgKey) return;
         cfgKey = key;
         rebuild();
@@ -53,7 +54,15 @@
             state: "idle", timer: rand(0.5, 2.5), lift: 0, vl: 0, nw: 0, nh: 0, w: 0, h: 0,
             held: false, awake: 0, say: "", sayT: 0, dead: false, shiver: 0, greetCd: rand(2, 6),
         };
-        const urls = m.localSrc ? [m.localSrc] : SH.petSpriteUrls(m.id, cfg.altColors);
+        // Built-in mascots: two frames drawn at the scene's pixel size, swapped while moving.
+        if (m.mascot && MASCOTS) {
+            const { PS } = scene().size();
+            p.frames = MASCOTS.toDataUrls(m.mascot, Math.max(2, PS));
+            p.float = !!(MASCOTS.MASCOTS[m.mascot] || {}).float;
+            p.frame = 0;
+            p.frameT = 0;
+        }
+        const urls = p.frames && p.frames.length ? [p.frames[0]] : m.localSrc ? [m.localSrc] : SH.petSpriteUrls(m.id, cfg.altColors);
         let ui = 0;
         el.onerror = () => {
             ui++;
@@ -261,6 +270,28 @@
             }
             p.x = Math.max(3, Math.min(W - 3, p.x));
             p.shiver = Math.max(0, p.shiver - dt);
+            animate(p, dt);
+        }
+    }
+
+    /** Mascot frames: step while walking, hover gently when floating, rest otherwise. */
+    function animate(p, dt) {
+        if (!p.frames || p.frames.length < 2) return;
+        const moving = p.state === "walk" || p.lift > 0;
+        const period = moving ? 0.18 : p.float ? 0.45 : 0;
+        let next = 0;
+        if (period && p.state !== "sleep") {
+            p.frameT += dt;
+            if (p.frameT >= period) {
+                p.frameT = 0;
+                next = 1 - p.frame;
+            } else {
+                next = p.frame;
+            }
+        }
+        if (next !== p.frame) {
+            p.frame = next;
+            p.el.src = p.frames[next];
         }
     }
 

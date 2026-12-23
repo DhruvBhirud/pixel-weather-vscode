@@ -106,19 +106,38 @@ Set `pixelWeather.sky` to `realistic`, `theme` (transparent blend with your VS C
 
 ---
 
-## Anime Pets (Optional)
+## Pets (Optional)
 
 Off by default. Enable with `pixelWeather.pets.enabled` or via the view title bar `…` menu:
 
-- `Pixel Weather: Add an Anime Pet…` — add up to 6 characters by name or number.
+- `Pixel Weather: Add a Pet…` — pick a built-in AI mascot, or type a character name or number (up to 6 pets).
 - `Pixel Weather: Remove an Anime Pet…`
 - `Pixel Weather: Toggle Anime Pets`
 
 Pets wander, rest, sleep at night, leave trails in snow, jump when startled by lightning, greet neighbors (`♥` / `♪`), huddle in thunderstorms or cold snow, hop together under auroras (`✨`), chase fireflies and falling leaves, and display tiny weather badges (`☂`, `🕶`, `❄`). Click to wake/play or drag to pick them up.
 
+### AI mascots
+
+Twelve original pixel mascots are built in. They are drawn by the extension itself, so they
+work offline and need no network:
+
+| Mascot | Name to use | | Mascot | Name to use |
+| --- | --- | --- | --- | --- |
+| Claude | `claude` | | Ollama | `ollama` |
+| Gemini | `gemini` | | DeepSeek | `deepseek` |
+| Muse | `muse` | | Hugging Face | `huggingface` |
+| ChatGPT | `chatgpt` | | Le Chat | `mistral` |
+| Copilot | `copilot` | | Grok | `grok` |
+| Clippy | `clippy` | | Perplexity | `perplexity` |
+
+Walkers step as they move; Gemini, Muse, DeepSeek, Hugging Face, Grok and Perplexity hover.
+Mix them freely with anime characters, e.g. `["claude", "gemini", "25"]`.
+
+### Custom sprites
+
 Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any folder containing `.gif`, `.png`, or `.webp` images — no network calls needed.
 
-*(Online sprites are loaded at runtime from a community repository on GitHub and are not bundled with the extension.)*
+*(Anime character sprites are loaded at runtime from a community repository on GitHub and are not bundled with the extension.)*
 
 ---
 
@@ -186,4 +205,12 @@ git push origin v1.3.1
 
 ## Legal
 
-Optional online pet characters and sprites belong to their respective owners. This extension is not affiliated with or endorsed by them. No character artwork is bundled; online sprites load at runtime only when enabled.
+Optional online pet characters and sprites belong to their respective owners. No such artwork is bundled; online sprites load at runtime only when enabled.
+
+The built-in AI mascots are original pixel art made for this extension, inspired by the
+assistants they are named after. Claude, Gemini, Muse, ChatGPT, Copilot, Ollama, DeepSeek,
+Hugging Face, Le Chat, Grok, Clippy and Perplexity are trademarks of their respective owners
+(Anthropic, Google, Meta, OpenAI, GitHub and Microsoft, Ollama, DeepSeek, Hugging Face,
+Mistral AI, xAI and Perplexity AI).
+
+This extension is not affiliated with or endorsed by any of them.

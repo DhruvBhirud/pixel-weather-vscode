@@ -8,6 +8,7 @@ const fs = require("fs");
 const path = require("path");
 const vscode = require("vscode");
 const S = require("./media/shared.js");
+const MASCOTS = require("./media/mascots.js");
 
 const VIEW_ID = "pixelWeather.scene";
 const UA = { "User-Agent": "pixel-weather-vscode" };
@@ -385,6 +386,12 @@ class WeatherProvider {
         const out = [];
         const failed = [];
         for (const raw of names) {
+            // Built-in AI mascots are drawn in the webview: no lookup, works offline.
+            const mascot = MASCOTS.resolve(raw);
+            if (mascot) {
+                out.push({ id: `ai-${mascot}`, name: MASCOTS.MASCOTS[mascot].label, mascot });
+                continue;
+            }
             const key = S.normalizePetName(raw);
             if (!key) { failed.push(raw); continue; }
             if (!cache[key]) {
@@ -509,6 +516,7 @@ class WeatherProvider {
 <script nonce="${nonce}" src="${src("astro.js")}"></script>
 <script nonce="${nonce}" src="${src("audio.js")}"></script>
 <script nonce="${nonce}" src="${src("scene.js")}"></script>
+<script nonce="${nonce}" src="${src("mascots.js")}"></script>
 <script nonce="${nonce}" src="${src("pets.js")}"></script>
 </body>
 </html>`;
@@ -612,12 +620,35 @@ function activate(context) {
             vscode.window.showWarningMessage(`Pixel Weather: you already have ${MAX_PETS} pets. Remove one first.`);
             return;
         }
+        const OTHER = "__other__";
+        const choice = await vscode.window.showQuickPick(
+            [
+                { label: "AI mascots", kind: vscode.QuickPickItemKind.Separator },
+                ...MASCOTS.list().map((m) => ({
+                    label: `$(sparkle) ${m.label}`,
+                    description: "built in, works offline",
+                    value: m.key,
+                })),
+                { label: "Characters", kind: vscode.QuickPickItemKind.Separator },
+                { label: "$(search) Type a character name or number…", value: OTHER },
+            ],
+            { title: "Add a pet", placeHolder: "Pick an AI mascot, or type a character name or number" }
+        );
+        if (!choice) return;
+        if (choice.value !== OTHER) {
+            await savePets([...list, choice.value], true);
+            return;
+        }
         const value = await vscode.window.showInputBox({
             title: "Add an anime pet",
             prompt: 'Character name or number, e.g. "25" or "133"',
             ignoreFocusOut: true,
         });
         if (!value || !value.trim()) return;
+        if (MASCOTS.resolve(value)) {
+            await savePets([...list, MASCOTS.resolve(value)], true);
+            return;
+        }
         try {
             const mon = await vscode.window.withProgress(
                 { location: vscode.ProgressLocation.Notification, title: `Looking up ${value.trim()}…` },
