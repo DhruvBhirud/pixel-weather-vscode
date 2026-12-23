@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.0-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.1-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -110,9 +110,14 @@ Set `pixelWeather.sky` to `realistic`, `theme` (transparent blend with your VS C
 
 Off by default. Enable with `pixelWeather.pets.enabled` or via the view title bar `…` menu:
 
-- `Pixel Weather: Add a Pet…` — pick a built-in AI mascot, or type a character name or number (up to 6 pets).
-- `Pixel Weather: Remove an Anime Pet…`
+- `Pixel Weather: Add a Pet…` — first pick a category, then a name (up to 6 pets):
+  - **AI agents**: the 12 built-in mascots, each with the weapon it fights with.
+  - **Anime characters**: the full list of 1,025 characters, searchable by name or number
+    (`#25`), with an option to type a name. The list is cached for a month, so it also works
+    offline once loaded.
+- `Pixel Weather: Remove a Pet…`
 - `Pixel Weather: Toggle Anime Pets`
+- `Pixel Weather: Toggle Pet Fight Mode`
 
 Pets wander, rest, sleep at night, leave trails in snow, jump when startled by lightning, greet neighbors (`♥` / `♪`), huddle in thunderstorms or cold snow, hop together under auroras (`✨`), and chase fireflies and falling leaves. Click to wake/play or drag to pick them up.
 
@@ -146,6 +151,32 @@ Pets wander, rest, sleep at night, leave trails in snow, jump when startled by l
 
 Accessories are placed from each sprite's measured head and body, so they fit the AI
 mascots and character sprites alike.
+
+### Fight mode
+
+Turn on `pixelWeather.pets.fight` (or **Toggle Pet Fight Mode**) with two or more pets and
+they battle:
+
+- Each pet has an **HP bar** and attacks the nearest rival; faster pets attack more often.
+- **Anime characters** fight with moves from their own types (Thunderbolt, Flamethrower,
+  Water Gun, Ice Beam, Shadow Ball, Earthquake and so on), with HP, attack, defence and speed
+  from their base stats. Type matchups apply: "Super effective!" and "Not very effective".
+- **AI agents** fight with weapons:
+
+  | Agent | Weapon | | Agent | Weapon |
+  | --- | --- | --- | --- | --- |
+  | Claude | sword | | Ollama | llama spit |
+  | Gemini | twin laser gun | | DeepSeek | water spout |
+  | Muse | magic wand | | Hugging Face | boxing gloves |
+  | ChatGPT | blaster | | Le Chat | claws |
+  | Copilot | hammer | | Grok | railgun |
+  | Clippy | paperclip boomerang | | Perplexity | bow |
+
+- **The weather joins in**: rain powers up water moves and weakens fire, strong sun does the
+  opposite, thunder boosts electric, snow boosts ice, night boosts ghost and dark, strong
+  wind boosts flying, and fog makes attacks miss.
+- A pet at 0 HP is knocked out (`x_x`). The last one standing wins (`🏆`); after a short
+  break everyone gets back up for the next round. Drag a pet out of the fight to save it.
 
 ### AI mascots
 
@@ -195,6 +226,7 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 | `pixelWeather.forceWeather` | `auto` | Pin a specific weather type |
 | `pixelWeather.forceTime` | `auto` | Pin a specific time of day |
 | `pixelWeather.pets.enabled` | `false` | Show anime pets in the scene |
+| `pixelWeather.pets.fight` | `false` | Fight mode: pets battle with HP bars, moves and weapons |
 | `pixelWeather.pets.names` | `["25"]` | Up to 6 pet names or numbers |
 | `pixelWeather.pets.altColors` | `false` | Use alternate color variants |
 | `pixelWeather.pets.size` | `1` | Sprite scale (0.5–3) |

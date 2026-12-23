@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -117,12 +117,17 @@
       },
       {
         "command": "pixelWeather.removePet",
-        "title": "Remove an Anime Pet…",
+        "title": "Remove a Pet…",
         "category": "Pixel Weather"
       },
       {
         "command": "pixelWeather.togglePets",
         "title": "Toggle Anime Pets",
+        "category": "Pixel Weather"
+      },
+      {
+        "command": "pixelWeather.toggleFight",
+        "title": "Toggle Pet Fight Mode",
         "category": "Pixel Weather"
       },
       {
@@ -247,6 +252,11 @@
           "command": "pixelWeather.togglePets",
           "when": "view == pixelWeather.scene",
           "group": "pets@3"
+        },
+        {
+          "command": "pixelWeather.toggleFight",
+          "when": "view == pixelWeather.scene",
+          "group": "pets@4"
         }
       ]
     },
@@ -466,6 +476,11 @@
           "type": "boolean",
           "default": false,
           "description": "Use the alternate colour variants."
+        },
+        "pixelWeather.pets.fight": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Fight mode: with two or more pets they battle with HP bars. Anime characters use moves from their own types, AI agents fight with weapons (sword, laser gun, blaster, hammer, bow…). The weather boosts some moves. The last one standing wins, then everyone gets back up for the next round."
         },
         "pixelWeather.pets.size": {
           "type": "number",

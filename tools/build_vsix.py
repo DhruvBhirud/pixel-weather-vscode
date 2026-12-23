@@ -22,6 +22,7 @@ INCLUDE = [
     "media/pets.js",
     "media/mascots.js",
     "media/accessories.js",
+    "media/battle.js",
     "media/audio.js",
     "media/scene.css",
     "media/activity.svg",

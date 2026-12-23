@@ -9,6 +9,9 @@
 // tent or a tree, seek cactus shade in desert heat, jump in puddles after rain, slide
 // on icy ones, wade at the shore on hot coastal days, lean into strong wind, and
 // dress for it all with accessories from accessories.js.
+//
+// Fight mode (battle.js): with two or more pets they battle with HP bars, character
+// pets with moves from their types, AI mascots with weapons.
 (function () {
     "use strict";
 
@@ -16,21 +19,27 @@
     const SH = window.PW_SHARED;
     const MASCOTS = window.PW_MASCOTS;
     const GEAR = window.PW_GEAR;
+    const BATTLE = window.PW_BATTLE;
     const rand = (a, b) => a + Math.random() * (b - a);
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const cap = (s) => s.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
 
     let pets = [];
-    let cfg = { enabled: false, list: [], altColors: false, size: 1 };
+    let cfg = { enabled: false, list: [], altColors: false, size: 1, fight: false };
     let cfgKey = "";
     let lastH = 0;
+    let engine = null; // the fight engine, made on first use
+    let fx = null; // canvas for projectiles and hit effects
+    let fxCtx = null;
+    let fighting = false;
 
     function scene() {
         return window.PW_SCENE;
     }
 
     function configure(c) {
-        cfg = { enabled: !!c.enabled, list: c.list || [], altColors: !!c.altColors, size: c.size || 1 };
+        cfg = { enabled: !!c.enabled, list: c.list || [], altColors: !!c.altColors, size: c.size || 1, fight: !!c.fight };
+        if (!cfg.fight) stopFight();
         const key = JSON.stringify([cfg.enabled, cfg.list.map((p) => p.localSrc || p.mascot || p.id), cfg.altColors, cfg.size]);
         if (key === cfgKey) return;
         cfgKey = key;
@@ -38,6 +47,7 @@
     }
 
     function rebuild() {
+        stopFight();
         for (const p of pets) removePet(p);
         pets = [];
         if (!cfg.enabled || !scene()) return;
@@ -49,6 +59,7 @@
     function removePet(p) {
         p.el.remove();
         p.bubble.remove();
+        p.hp.remove();
         for (const g of Object.values(p.gear)) g.remove();
     }
 
@@ -60,8 +71,11 @@
         el.draggable = false;
         const bubble = document.createElement("div");
         bubble.className = "pet-bubble";
+        const hp = document.createElement("div");
+        hp.className = "pet-hp";
+        hp.appendChild(document.createElement("div"));
         const p = {
-            m, el, bubble, idx, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
+            m, el, bubble, hp, idx, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
             state: "idle", timer: rand(0.5, 2.5), lift: 0, vl: 0, nw: 0, nh: 0, w: 0, h: 0,
             held: false, awake: 0, say: "", sayT: 0, dead: false, shiver: 0, greetCd: rand(2, 6),
             gear: {}, wear: null, wearT: 0, color: idx, goal: null, think: rand(0.5, 2),
@@ -93,7 +107,7 @@
             }
         };
         el.src = urls[0];
-        layer.append(el, bubble);
+        layer.append(el, bubble, hp);
         attachDrag(p);
         return p;
     }
@@ -354,6 +368,13 @@
         const wind = env.wind || 0;
         const windy = Math.abs(wind) > 25;
 
+        fighting = !!(cfg.fight && BATTLE && alive.length >= 2);
+        if (fighting) {
+            fightTick(dt, alive, env, S);
+            return;
+        }
+        if (engine && alive.some((p) => p.bt)) stopFight();
+
         // Hop together in awe during an aurora.
         if ((env.aurora || 0) > 0.3 && !env.rain) {
             auroraHopCd -= dt;
@@ -536,6 +557,91 @@
         }
     }
 
+    // ---------- fight mode ----------
+
+    function stopFight() {
+        if (engine) engine.reset(pets);
+        for (const p of pets) p.bt = null;
+        fighting = false;
+        if (fxCtx) fxCtx.clearRect(0, 0, fx.width, fx.height);
+        layer.style.transform = "";
+    }
+
+    function getEngine(S) {
+        if (!engine) {
+            engine = BATTLE.createEngine({
+                layer,
+                size: () => S.size(),
+                center: (p) => geom(p).center,
+                top: (p) => geom(p).headTop,
+                groundAt: (x) => S.groundAt(x),
+                jump,
+                say,
+            });
+        }
+        return engine;
+    }
+
+    /** Fight-mode step: physics and dressing as usual, then the battle decides the moves. */
+    function fightTick(dt, alive, env, S) {
+        const { W } = S.size();
+        for (const p of alive) {
+            p.sayT = Math.max(0, p.sayT - dt);
+            p.goal = null;
+            if (p.state === "sleep") p.state = "idle"; // nobody naps through a fight
+            p.wearT -= dt;
+            if (p.wearT <= 0 || !p.wear) {
+                p.wearT = 0.5;
+                p.wear = GEAR ? GEAR.choose(env, { sleeping: false, float: p.float, coldAt: coldThreshold(env) }) : null;
+            }
+            if (p.held) continue;
+            if (p.lift > 0 || p.vl > 0) {
+                p.vl -= 420 * dt;
+                p.lift = Math.max(0, p.lift + p.vl * dt);
+                if (p.lift === 0) p.vl = 0;
+            }
+        }
+        getEngine(S).tick(dt, alive, env);
+        // Knockback must not push anyone off screen: keep the whole sprite in view.
+        const { PS } = S.size();
+        const right = env.shoreX != null ? env.shoreX : W - 3;
+        for (const p of alive) {
+            const half = Math.min(W / 4, p.w / PS / 2 + 1);
+            p.x = clamp(p.x, half, Math.max(half, (p.float ? W : right + half) - half));
+            animate(p, dt);
+        }
+    }
+
+    /** Where a pet is drawn: CSS position plus its body centre and head top in art px. */
+    function geom(p) {
+        const S = scene();
+        const { PS } = S.size();
+        const k = p.w / p.nw;
+        const b = boxOf(p);
+        const ground = S.groundAt(p.x) * PS;
+        const top = ground - (footRow(p) + 1) * k - p.lift + 1;
+        return {
+            k, b, top,
+            center: { x: p.x, y: (top + ((b.y0 + b.y1 + 1) / 2) * k) / PS },
+            headTop: (top + b.y0 * k) / PS,
+        };
+    }
+
+    function ensureFx(W, H, PS) {
+        if (!fx) {
+            fx = document.createElement("canvas");
+            fx.className = "pets-fx";
+            fxCtx = fx.getContext("2d");
+            layer.appendChild(fx);
+        }
+        if (fx.width !== W || fx.height !== H) {
+            fx.width = W;
+            fx.height = H;
+        }
+        fx.style.width = W * PS + "px";
+        fx.style.height = H * PS + "px";
+    }
+
     /** Mascot frames: step while walking, hover gently when floating, rest otherwise. */
     function animate(p, dt) {
         if (!p.frames || p.frames.length < 2) return;
@@ -644,6 +750,30 @@
             showGear(p, "head", it, headX - it.cw / 2, headY - it.ch + sink * a * s, mirror);
         } else hideGear(p, "head");
 
+        // Fight mode: the weapon replaces the umbrella and the lantern.
+        const weapon = p.bt && !p.bt.ko ? p.bt.weapon : null;
+        if (weapon && GEAR.ITEMS[weapon]) {
+            const spec = GEAR.ITEMS[weapon];
+            const it = item(weapon, p, a);
+            const [ox, oy] = (spec.origin || "50% 50%").split(" ").map((v) => parseFloat(v) / 100);
+            const handX = front > 0 ? bodyR - a : bodyL + a;
+            const handY = headY + bodyH * 0.55;
+            const melee = weapon === "sword" || weapon === "hammer" || weapon === "gloves";
+            const sw = p.bt.swing / 0.35; // 1 -> 0 over an attack
+            let angle;
+            if (melee) angle = sw > 0 ? 70 - (1 - sw) * 130 : 25; // raised, then a downward swing
+            else angle = sw > 0 ? 12 * sw : 0; // a little recoil
+            if (weapon === "wand" || weapon === "hammer") angle -= 25;
+            const el = gearEl(p, "weapon");
+            el.style.transformOrigin = spec.origin || "50% 50%";
+            showGear(p, "weapon", it, handX - it.cw * ox, handY - it.ch * oy, `${mirror} rotate(${angle.toFixed(1)}deg)`);
+        } else hideGear(p, "weapon");
+        if (p.bt) {
+            hideGear(p, "hand");
+            hideGear(p, "side");
+            return;
+        }
+
         // Umbrella held up at the front, tilting with the wind.
         if (wear.hand) {
             const it = item(wear.hand, p, a);
@@ -667,6 +797,13 @@
         const { H, PS } = S.size();
         const env = S.env();
         if (H !== lastH) { lastH = H; for (const p of pets) sizePet(p); }
+        const { W } = S.size();
+        if (fighting || fx) ensureFx(W, H, PS);
+        if (fighting && engine) {
+            engine.draw(fxCtx);
+            const sh = engine.shake();
+            layer.style.transform = sh > 0 ? `translate(${Math.round((Math.random() - 0.5) * 4)}px, ${Math.round((Math.random() - 0.5) * 3)}px)` : "";
+        }
         for (const p of pets) {
             if (p.dead || !p.w) continue;
             const k = p.w / p.nw;
@@ -677,10 +814,15 @@
             // Stand the lowest opaque row on the ground, not the image's bottom edge.
             const top = Math.round(ground - (footRow(p) + 1) * k - p.lift + 1 + sway);
             const flip = p.dir > 0;
-            // Front sprites face left, so flip them when walking right.
-            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${flip ? -1 : 1})`;
+            // Front sprites face left, so flip them when walking right. Knocked out: on its side.
+            const ko = !!(p.bt && p.bt.ko);
+            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${flip ? -1 : 1})${ko ? " rotate(90deg)" : ""}`;
             p.el.classList.toggle("sleeping", p.state === "sleep");
-            renderGear(p, left, top, flip, env);
+            p.el.classList.toggle("ko", ko);
+            p.el.classList.toggle("hit", !!(p.bt && p.bt.flash > 0));
+            if (ko) for (const s of Object.keys(p.gear)) hideGear(p, s);
+            else renderGear(p, left, top, flip, env);
+            renderHp(p, top, k);
             if (p.sayT > 0) {
                 p.bubble.textContent = p.say;
                 p.bubble.style.opacity = String(Math.min(1, p.sayT));
@@ -689,6 +831,25 @@
                 p.bubble.style.opacity = "0";
             }
         }
+    }
+
+    /** The HP bar over a fighting pet: green, then yellow, then red. */
+    function renderHp(p, top, k) {
+        if (!fighting || !p.bt) {
+            p.hp.style.display = "none";
+            return;
+        }
+        const { PS } = scene().size();
+        const b = boxOf(p);
+        const w = Math.max(22, Math.round((b.x1 + 1 - b.x0) * k * 0.8));
+        const f = p.bt.hp / p.bt.max;
+        p.hp.style.display = "block";
+        p.hp.style.width = w + "px";
+        p.hp.style.transform = `translate(${Math.round(p.x * PS - w / 2)}px, ${Math.round(top + b.y0 * k - 26)}px)`;
+        const fill = p.hp.firstChild;
+        fill.style.width = `${Math.round(f * 100)}%`;
+        fill.style.background = f > 0.5 ? "#4ADE80" : f > 0.2 ? "#FACC15" : "#EF4444";
+        p.hp.title = `${cap(p.m.name)}: ${p.bt.hp}/${p.bt.max} HP`;
     }
 
     window.PW_PETS = { configure, tick, render, startle };

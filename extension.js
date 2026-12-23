@@ -9,6 +9,7 @@ const path = require("path");
 const vscode = require("vscode");
 const S = require("./media/shared.js");
 const MASCOTS = require("./media/mascots.js");
+const BATTLE = require("./media/battle.js");
 
 const VIEW_ID = "pixelWeather.scene";
 const UA = { "User-Agent": "pixel-weather-vscode" };
@@ -185,17 +186,38 @@ const PREVIEW_TYPES = [
 
 const MAX_PETS = 6;
 
-/** Look up a pet by name or number in the sprite catalogue; returns { id, name } or throws. */
+const CATALOGUE_MS = 30 * 24 * 60 * 60 * 1000; // re-fetch the character list monthly
+
+/**
+ * Look up a pet by name or number in the sprite catalogue. Returns { id, name, types,
+ * stats }: types and base stats drive fight mode (battle.js). Throws when not found.
+ */
 async function lookupPet(input) {
     const key = S.normalizePetName(input);
     if (!key) throw new Error(`"${input}" is not a valid pet name or number`);
     try {
         const j = await getJson(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(key)}`, 15000);
-        return { id: j.id, name: j.name };
+        const types = (j.types || []).slice().sort((a, b) => a.slot - b.slot).map((t) => t.type.name);
+        const stat = (n) => ((j.stats || []).find((x) => x.stat.name === n) || {}).base_stat || 60;
+        const stats = {
+            hp: stat("hp"),
+            atk: Math.max(stat("attack"), stat("special-attack")),
+            def: Math.round((stat("defense") + stat("special-defense")) / 2),
+            spd: stat("speed"),
+        };
+        return { id: j.id, name: j.name, types, stats };
     } catch (e) {
         if (/HTTP 404/.test(e.message)) throw new Error(`No pet called "${input}"`);
         throw e;
     }
+}
+
+/** Every character in the catalogue as { id, name }, for the Add a Pet list. */
+async function fetchCatalogue() {
+    const j = await getJson("https://pokeapi.co/api/v2/pokemon?limit=1025", 20000);
+    return (j.results || [])
+        .map((r) => ({ name: r.name, id: Number((r.url.match(/\/(\d+)\/?$/) || [])[1]) }))
+        .filter((r) => r.id);
 }
 
 class WeatherProvider {
@@ -394,12 +416,16 @@ class WeatherProvider {
             }
             const key = S.normalizePetName(raw);
             if (!key) { failed.push(raw); continue; }
-            if (!cache[key]) {
+            // Entries cached before fight mode lack types and stats: fetch them again,
+            // but keep the old entry if the network is down.
+            if (!cache[key] || !cache[key].types) {
                 try {
                     cache[key] = await lookupPet(key);
                 } catch (e) {
-                    failed.push(raw);
-                    continue;
+                    if (!cache[key]) {
+                        failed.push(raw);
+                        continue;
+                    }
                 }
             }
             out.push(cache[key]);
@@ -425,6 +451,7 @@ class WeatherProvider {
             list,
             altColors: cfg.get("pets.altColors", false),
             size: cfg.get("pets.size", 1),
+            fight: cfg.get("pets.fight", false),
         };
     }
 
@@ -518,6 +545,7 @@ class WeatherProvider {
 <script nonce="${nonce}" src="${src("scene.js")}"></script>
 <script nonce="${nonce}" src="${src("mascots.js")}"></script>
 <script nonce="${nonce}" src="${src("accessories.js")}"></script>
+<script nonce="${nonce}" src="${src("battle.js")}"></script>
 <script nonce="${nonce}" src="${src("pets.js")}"></script>
 </body>
 </html>`;
@@ -615,41 +643,23 @@ function activate(context) {
         // The config listener resolves the pets and updates the view.
     };
 
-    reg("pixelWeather.addPet", async () => {
-        const list = petNames();
-        if (list.length >= MAX_PETS) {
-            vscode.window.showWarningMessage(`Pixel Weather: you already have ${MAX_PETS} pets. Remove one first.`);
-            return;
+    const capName = (n) => n.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
+
+    /** The character list, cached for a month so the menu also works offline. */
+    const catalogue = async () => {
+        const cached = context.globalState.get("pixelWeather.petCatalogue");
+        if (cached && cached.list && cached.list.length && Date.now() - cached.at < CATALOGUE_MS) return cached.list;
+        try {
+            const list = await fetchCatalogue();
+            await context.globalState.update("pixelWeather.petCatalogue", { at: Date.now(), list });
+            return list;
+        } catch (e) {
+            if (cached && cached.list) return cached.list; // stale beats nothing
+            throw e;
         }
-        const OTHER = "__other__";
-        const choice = await vscode.window.showQuickPick(
-            [
-                { label: "AI mascots", kind: vscode.QuickPickItemKind.Separator },
-                ...MASCOTS.list().map((m) => ({
-                    label: `$(sparkle) ${m.label}`,
-                    description: "built in, works offline",
-                    value: m.key,
-                })),
-                { label: "Characters", kind: vscode.QuickPickItemKind.Separator },
-                { label: "$(search) Type a character name or number…", value: OTHER },
-            ],
-            { title: "Add a pet", placeHolder: "Pick an AI mascot, or type a character name or number" }
-        );
-        if (!choice) return;
-        if (choice.value !== OTHER) {
-            await savePets([...list, choice.value], true);
-            return;
-        }
-        const value = await vscode.window.showInputBox({
-            title: "Add an anime pet",
-            prompt: 'Character name or number, e.g. "25" or "133"',
-            ignoreFocusOut: true,
-        });
-        if (!value || !value.trim()) return;
-        if (MASCOTS.resolve(value)) {
-            await savePets([...list, MASCOTS.resolve(value)], true);
-            return;
-        }
+    };
+
+    const addCharacter = async (list, value) => {
         try {
             const mon = await vscode.window.withProgress(
                 { location: vscode.ProgressLocation.Notification, title: `Looking up ${value.trim()}…` },
@@ -662,6 +672,96 @@ function activate(context) {
         } catch (e) {
             vscode.window.showErrorMessage(`Pixel Weather: ${e.message}`);
         }
+    };
+
+    // Add a pet: first the category, then a name from that category.
+    reg("pixelWeather.addPet", async () => {
+        const list = petNames();
+        if (list.length >= MAX_PETS) {
+            vscode.window.showWarningMessage(`Pixel Weather: you already have ${MAX_PETS} pets. Remove one first.`);
+            return;
+        }
+        const category = await vscode.window.showQuickPick(
+            [
+                {
+                    label: "$(hubot) AI agents",
+                    description: `${MASCOTS.list().length} built in`,
+                    detail: "Claude, Gemini, Muse, ChatGPT, Copilot and more. Work offline; fight with weapons.",
+                    value: "ai",
+                },
+                {
+                    label: "$(star-full) Anime characters",
+                    description: "1,025 characters",
+                    detail: "Pick from the full list, or search by name or number. Fight with their own moves.",
+                    value: "anime",
+                },
+            ],
+            { title: "Add a pet (1/2): choose a category" }
+        );
+        if (!category) return;
+
+        if (category.value === "ai") {
+            const pick = await vscode.window.showQuickPick(
+                MASCOTS.list().map((m) => {
+                    const agent = BATTLE.AGENTS[m.key];
+                    return {
+                        label: m.label,
+                        description: agent ? `fights with a ${agent.label}` : "",
+                        value: m.key,
+                    };
+                }),
+                { title: "Add a pet (2/2): AI agents", placeHolder: "Pick an AI agent" }
+            );
+            if (pick) await savePets([...list, pick.value], true);
+            return;
+        }
+
+        const TYPE = "__type__";
+        let items;
+        try {
+            const all = await vscode.window.withProgress(
+                { location: vscode.ProgressLocation.Window, title: "Loading characters…" },
+                () => catalogue()
+            );
+            items = all.map((c) => ({ label: capName(c.name), description: `#${c.id}`, value: c.name }));
+        } catch (e) {
+            items = []; // offline and never loaded: typing a name still works
+        }
+        const pick = await vscode.window.showQuickPick(
+            [
+                { label: "$(edit) Type a name or number…", value: TYPE, alwaysShow: true },
+                ...items,
+            ],
+            {
+                title: "Add a pet (2/2): Anime characters",
+                placeHolder: items.length ? "Search by name or number" : "Offline: type a name or number",
+                matchOnDescription: true,
+            }
+        );
+        if (!pick) return;
+        let value = pick.value;
+        if (value === TYPE) {
+            value = await vscode.window.showInputBox({
+                title: "Add an anime character",
+                prompt: 'Name or number, e.g. "25" or "133"',
+                ignoreFocusOut: true,
+            });
+            if (!value || !value.trim()) return;
+            if (MASCOTS.resolve(value)) {
+                await savePets([...list, MASCOTS.resolve(value)], true);
+                return;
+            }
+        }
+        await addCharacter(list, value);
+    });
+
+    reg("pixelWeather.toggleFight", async () => {
+        const cfg = provider.cfg();
+        const on = !cfg.get("pets.fight", false);
+        await cfg.update("pets.fight", on, vscode.ConfigurationTarget.Global);
+        if (on && petNames().length < 2) {
+            vscode.window.showInformationMessage("Pixel Weather: fight mode is on. Add at least two pets to see a battle.");
+        }
     });
 
     reg("pixelWeather.removePet", async () => {
@@ -671,8 +771,13 @@ function activate(context) {
             return;
         }
         const pick = await vscode.window.showQuickPick(
-            list.map((name, i) => ({ label: name, index: i })),
-            { title: "Remove an anime pet" }
+            list.map((name, i) => {
+                const key = MASCOTS.resolve(name);
+                return key
+                    ? { label: MASCOTS.MASCOTS[key].label, description: "AI agent", index: i }
+                    : { label: capName(String(name)), description: "Anime character", index: i };
+            }),
+            { title: "Remove a pet" }
         );
         if (!pick) return;
         list.splice(pick.index, 1);

@@ -29,12 +29,17 @@
         h: "#F2B705", // hard hat
         g: "#FFE9A8", // lantern glow
         m: "#5A5F66", // metal
+        b: "#DDE4EA", // blade
+        e: "#D4A93A", // sword guard
+        z: "#9EF0FF", // laser glow
+        r: "#E0453A", // red (blaster muzzle, boxing gloves)
     };
 
     /**
      * slot: where it goes. head = on top of the head, hand = held up above it,
      *   side = held at the front, neck and body are generated to fit the pet.
-     * anchorY: the grid row that sits on the head (hats) or in the paw (held items).
+     * weapon items (fight mode) point left, like the sprites, and `origin` is the grip:
+     *   the CSS transform-origin they swing around.
      */
     const ITEMS = {
         umbrella: {
@@ -125,6 +130,82 @@
                 "ggg",
                 "kgk",
                 "mmm",
+            ],
+        },
+        sword: {
+            slot: "weapon",
+            origin: "85% 50%",
+            grid: [
+                ".......e...",
+                "wbbbbbbekkk",
+                ".......e...",
+            ],
+        },
+        raygun: {
+            slot: "weapon",
+            origin: "75% 60%",
+            grid: [
+                "..cccc..",
+                "zccccccc",
+                "....cmm.",
+                ".....mm.",
+            ],
+        },
+        blaster: {
+            slot: "weapon",
+            origin: "75% 60%",
+            grid: [
+                ".mmmmmm..",
+                "rmmmmmmmm",
+                ".....mkk.",
+                "......kk.",
+            ],
+        },
+        wand: {
+            slot: "weapon",
+            origin: "50% 100%",
+            grid: [
+                ".y.",
+                "yyy",
+                ".y.",
+                ".k.",
+                ".k.",
+                ".k.",
+                ".k.",
+            ],
+        },
+        hammer: {
+            slot: "weapon",
+            origin: "50% 100%",
+            grid: [
+                "mmmmm",
+                "mmmmm",
+                "..k..",
+                "..k..",
+                "..k..",
+                "..k..",
+            ],
+        },
+        gloves: {
+            slot: "weapon",
+            origin: "100% 50%",
+            grid: [
+                ".rrr",
+                "rrrr",
+                ".rrw",
+            ],
+        },
+        bow: {
+            slot: "weapon",
+            origin: "100% 50%",
+            grid: [
+                ".kw",
+                "k.w",
+                "k.w",
+                "k.w",
+                "k.w",
+                "k.w",
+                ".kw",
             ],
         },
     };

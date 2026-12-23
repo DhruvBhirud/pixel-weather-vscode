@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.1
+
+- Fight mode (`pixelWeather.pets.fight`, **Toggle Pet Fight Mode**): with two or more pets
+  they battle with HP bars. Anime characters use moves from their own types with their base
+  stats and type matchups; AI agents fight with weapons (sword, laser gun, blaster, hammer,
+  bow, boxing gloves and more). The weather boosts or weakens moves, and fog makes attacks
+  miss. The winner celebrates and the next round starts after a short break.
+- **Add a Pet…** now asks for a category first (AI agents or anime characters), then shows
+  the names in it, including the full list of 1,025 characters, searchable by name or number.
+- Character lookups now also store types and base stats; older saved pets are updated
+  automatically the next time they load online.
+
 ## 1.5.0
 
 - Pets act on the weather and the biome: they shelter from storms in the cabin or tent (or

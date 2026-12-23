@@ -267,3 +267,48 @@ body {
 .pet-gear.gear-side {
     filter: drop-shadow(0 0 3px rgba(255, 210, 110, 0.85));
 }
+
+/* Fight mode (battle.js): HP bars, damage numbers, effects layer. */
+.pet-hp {
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 4px;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(0, 0, 0, 0.85);
+    pointer-events: auto;
+    display: none;
+}
+
+.pet-hp > div {
+    height: 100%;
+    width: 100%;
+}
+
+.pet-float {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin-left: -10px;
+    font: bold 10px var(--vscode-editor-font-family, monospace);
+    white-space: nowrap;
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.9);
+    pointer-events: none;
+}
+
+.pets-fx {
+    position: absolute;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+    image-rendering: pixelated;
+}
+
+.pet.hit {
+    filter: brightness(2.2) saturate(0.4);
+}
+
+.pet.ko {
+    opacity: 0.55;
+    filter: grayscale(0.7);
+}
