@@ -315,7 +315,7 @@
         if (!out.head && cold) out.head = "beanie";
         out.neck = cold;
         const sunny = !env.night && wet < 0.05 && (env.snow || 0) < 0.05 && (env.fog || 0) < 0.4;
-        if (!out.head && sunny && (env.hot || (env.uv != null && env.uv >= 6) || env.biome === "desert" && temp > 24)) {
+        if (!out.head && sunny && (env.hot || (env.uv != null && env.uv >= 6) || (env.biome === "desert" || env.biome === "savanna") && temp > 24)) {
             out.head = "sunHat";
         }
         const dark = env.night || (env.light != null && env.light < 0.45);

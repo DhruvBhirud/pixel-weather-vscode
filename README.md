@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.1-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.2-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -23,7 +23,7 @@
 ## Why you'll love it
 
 - **Real weather, alive in pixels** — powered by [Open-Meteo](https://open-meteo.com) (free, no key). Clouds drift with the real wind speed and direction; rain slants and forms rippling puddles; snow piles up on roofs and hills and melts when temperatures rise; hail bounces; lightning flashes across stormy skies; rainbows appear after rain; and high latitudes get live **northern & southern lights** driven by NOAA's Kp index.
-- **Five handcrafted procedural biomes** — every city gets a deterministic landscape from its coordinates and climate: **meadow**, **alpine**, **desert**, **coastal** (with shimmering moon & sun reflections), and **city** (skylines with glowing windows at night). Switch or preview any biome instantly from the toolbar.
+- **Eleven handcrafted procedural biomes** — `auto` measures the real place (terrain height and relief, distance to the sea, five years of climate, population) and picks **meadow**, **alpine**, **desert**, **coastal** (with shimmering moon & sun reflections, and palms in the tropics), **city** (skylines with glowing windows at night), **rainforest**, **savanna**, **steppe**, **mediterranean**, **taiga**, or **tundra**. Switch or preview any biome instantly from the toolbar.
 - **Cozy details & astronomy** — toggle a **cabin** with a glowing dusk window and wind-blown chimney smoke, or a **tent** with a flickering campfire. Real sunrise/sunset sky gradients, accurate moon phase and sky position, twinkling stars, **annual meteor showers** (Perseids, Geminids, and more), warm **fireflies**, and **heat shimmer** on blazing days.
 - **Retro color palettes** — switch from `realistic` or transparent `theme` blending to **Game Boy**, **Sakura**, **PICO-8**, or **Nord**.
 - **Interactive scene** — drag across the sky to blow rain and clouds, sweep snow off the ground, clear gaps in fog, shake trees, squeeze rain clouds, wish on stars, and poke the cabin chimney or campfire.
@@ -42,6 +42,24 @@
 | ![Desert dusk in Dubai](screenshots/04-desert-dusk.png) | ![Coastal night in Sydney](screenshots/05-coastal-night.png) |
 | **City Skyline at Night** | **Autumn Rain & Puddles** |
 | ![City night in New York](screenshots/06-city-night.png) | ![Autumn rain in London](screenshots/09-autumn-rain.png) |
+
+With `pixelWeather.biome` set to `auto`, the landscape is chosen from measurements of the location, checked in this order:
+
+| Biome | When | Examples |
+| --- | --- | --- |
+| alpine | real mountains (over 1,000 m of relief within 25 km, from 800 m up) or above 2,500 m | Zermatt, Kathmandu, La Paz |
+| tundra | no month above 10 °C, or a mild subpolar climate with few warm months | Utqiagvik, Svalbard, Reykjavik |
+| taiga | few warm months and hard winters (boreal forest) | Yakutsk, Fairbanks, Rovaniemi, Tromsø |
+| desert | arid by the Köppen rule (rain against temperature), including very hot semi-arid places | Dubai, Cairo, Phoenix, Alice Springs |
+| coastal | the sea within 10 km (palms when tropical) | Mumbai, Sydney, Lisbon, Singapore |
+| city | a named place of 500,000 people or more | Pune, London, Paris, Delhi |
+| rainforest | tropical and wet all year, or a monsoon that makes up for a short dry season | Manaus, Borneo, Iquitos |
+| savanna | tropical with a long dry season | Serengeti, Kinshasa, the Deccan, northern Australia |
+| steppe | semi-arid, or hard winters with little rain | Mongolia, Kazakhstan, the Great Plains |
+| mediterranean | dry summers and wet, mild winters | Tuscany, Andalusia, Madrid, central California |
+| meadow | everywhere else | Iowa farmland, the Cotswolds, central Germany |
+
+The measurement is cached for six months per location. The reason is shown when you hover the place name and in **Preview a Biome…**. Offline, a rough guess from latitude is used until it can be measured.
 
 ---
 
@@ -81,7 +99,7 @@ Set `pixelWeather.sky` to `realistic`, `theme` (transparent blend with your VS C
 | Refresh weather | `⟳` button |
 | Switch / save locations | `📍` button, click the place name, or `Pixel Weather: Switch Saved Location…` |
 | Preview weather | `☁` button → thunderstorm, snow, rainbow, aurora, aurora storm… |
-| Preview biome | `🗺` button → `meadow`, `alpine`, `desert`, `coastal`, `city`, or `auto` |
+| Preview biome | `🗺` button → any of the eleven biomes, or `auto` |
 | Preview time of day | `Pixel Weather: Preview Time of Day…` (`dawn`, `day`, `dusk`, `night`) |
 | Toggle ambient sound | `🔊` button (off by default) |
 | Move the view | `⇄` button, drag & drop, or `Pixel Weather: Move Scene to…` |
@@ -214,7 +232,7 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 | `pixelWeather.refreshMinutes` | `15` | Weather refresh interval (5–180 min) |
 | `pixelWeather.pixelSize` | `3` | Art pixel scale (2–6) |
 | `pixelWeather.sky` | `realistic` | `realistic`, `theme`, `gameboy`, `pico8`, `sakura`, or `nord` |
-| `pixelWeather.biome` | `auto` | `auto`, `meadow`, `alpine`, `desert`, `coastal`, or `city` |
+| `pixelWeather.biome` | `auto` | `auto`, `meadow`, `alpine`, `desert`, `coastal`, `city`, `rainforest`, `savanna`, `steppe`, `mediterranean`, `taiga`, or `tundra` |
 | `pixelWeather.prop` | `auto` | `auto`, `cabin`, `tent`, or `none` |
 | `pixelWeather.season` | `auto` | `auto`, `spring`, `summer`, `autumn`, or `winter` |
 | `pixelWeather.motion` | `auto` | `auto` (follows OS), `full`, `reduced`, or `still` |
@@ -238,6 +256,7 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 
 - **Auto-detect** sends one request to `ipapi.co` (fallback: `ipwho.is` or `geojs.io`) and caches it for 3 hours. Skipped completely if `pixelWeather.location` is set.
 - **Weather, forecast, UV, air quality, and geocoding** use `open-meteo.com`.
+- **Auto biome**: elevation samples around the location and its past climate come from `open-meteo.com`, at most once every six months per place.
 - **Aurora**: only above 45° latitude, the live Kp index is read from NOAA (`services.swpc.noaa.gov`).
 - **Ambient audio**: synthesized locally via the Web Audio API — zero external requests.
 - **Anime pets** *(only when enabled and without `localFolder`)*: names resolve once via `pokeapi.co` (cached); sprites load from `raw.githubusercontent.com`.

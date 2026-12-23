@@ -259,8 +259,8 @@
     }
 
     /**
-     * Pick a deterministic biome for a location when `biome` is "auto".
-     * Uses coarse latitude/climate boxes for famous regions, then a stable hash.
+     * Offline guess of the biome for a location when `biome` is "auto" and it could not
+     * be measured: coarse boxes for famous regions, then latitude belts.
      */
     function biomeFor(lat, lon) {
         const aLat = Math.abs(lat || 0);
@@ -272,9 +272,11 @@
             (lat >= -31 && lat <= -19 && lo >= 117 && lo <= 142) ||
             (lat >= -27 && lat <= -18 && lo >= -71 && lo <= -67)
         ) return "desert";
-        // Alpine regions: high latitude or major mountain belts.
+        // Far north and south: treeless tundra, then the boreal forest belt.
+        if (aLat >= 66) return "tundra";
+        if (aLat >= 58) return "taiga";
+        // Alpine regions: major mountain belts.
         if (
-            aLat >= 58 ||
             (lat >= 44 && lat <= 48 && lo >= 5 && lo <= 16) || // Alps
             (lat >= 27 && lat <= 36 && lo >= 74 && lo <= 97) || // Himalayas
             (lat >= 37 && lat <= 44 && lo >= -112 && lo <= -104) // Rockies
@@ -289,12 +291,163 @@
             (lat >= 18 && lat <= 20 && lo >= 72.5 && lo <= 73.2) || // Mumbai
             (lat >= 20 && lat <= 23 && lo >= -160 && lo <= -154) // Hawaii
         ) return "coastal";
-        // Deterministic fallback from coordinates so every place keeps its feel.
-        const h = Math.abs(Math.round(lat * 100) * 73 + Math.round(lo * 100) * 31) % 10;
-        if (h <= 1) return "city";
-        if (h === 2) return "coastal";
-        if (h === 3 && aLat >= 38) return "alpine";
+        // Broad climate belts.
+        if (lat >= 35 && lat <= 45 && lo >= -10 && lo <= 36) return "mediterranean";
+        if (lat >= 42 && lat <= 52 && lo >= 50 && lo <= 120) return "steppe"; // Kazakh & Mongol steppe
+        if (aLat < 10) return "rainforest";
+        if (aLat < 20) return "savanna";
         return "meadow";
+    }
+
+    // ---------- real-data biome classification ----------
+    // `biomeFor` above is only the offline fallback. With a network, the extension
+    // measures the place: a ring of elevation samples (sea cells read exactly 0 m in
+    // the Copernicus DEM that Open-Meteo serves), last year's daily temperature and
+    // rain, and the population of the named place.
+
+    const NEAR_KM = [4, 10]; // rings used to find the sea
+    const FAR_KM = 25; // ring used for mountain relief
+
+    /**
+     * Sample points around a location: the centre first, then 8 points on each near
+     * ring and 12 on the far ring. Returns { lats, lons, near: [indices], far: [indices] }.
+     */
+    function terrainPoints(lat, lon) {
+        const lats = [lat];
+        const lons = [lon];
+        const near = [];
+        const far = [];
+        const kmLon = 111.32 * Math.max(0.05, Math.cos((lat * Math.PI) / 180));
+        const ring = (km, n, into) => {
+            for (let i = 0; i < n; i++) {
+                const a = (i / n) * 2 * Math.PI;
+                into.push(lats.length);
+                lats.push(+(lat + (km / 111.32) * Math.cos(a)).toFixed(4));
+                lons.push(+(lon + (km / kmLon) * Math.sin(a)).toFixed(4));
+            }
+        };
+        NEAR_KM.forEach((km) => ring(km, 8, near));
+        ring(FAR_KM, 12, far);
+        return { lats, lons, near, far };
+    }
+
+    /** Elevation facts from the samples of terrainPoints: centre height, sea cells, relief. */
+    function terrainFacts(elevations, pts) {
+        const e = elevations.map((v) => (Number.isFinite(v) ? v : null));
+        const centre = e[0];
+        const sea = pts.near.filter((i) => e[i] === 0).length + (centre === 0 ? 2 : 0);
+        const land = [centre, ...pts.far.map((i) => e[i])].filter((v) => v !== null && v !== 0);
+        const relief = land.length ? Math.max(...land) - Math.min(...land) : 0;
+        return { elevation: centre, sea, relief };
+    }
+
+    /**
+     * Typical-year climate from Open-Meteo archive daily data (one year or several,
+     * averaged per calendar month): rain per year (mm), mean
+     * temperature, warmest and coldest monthly means, months above 10 °C, and the
+     * share of rain falling in the local summer half-year (Köppen needs it).
+     */
+    function climateFromDaily(daily, lat) {
+        if (!daily || !Array.isArray(daily.time)) return null;
+        const sum = Array(12).fill(0);
+        const n = Array(12).fill(0);
+        const rain = Array(12).fill(0);
+        daily.time.forEach((day, i) => {
+            const m = Number(String(day).slice(5, 7)) - 1;
+            const t = daily.temperature_2m_mean[i];
+            const p = daily.precipitation_sum[i];
+            if (m < 0 || m > 11) return;
+            if (Number.isFinite(t)) { sum[m] += t; n[m]++; }
+            if (Number.isFinite(p)) rain[m] += p;
+        });
+        if (n.some((c) => c === 0)) return null; // a whole month missing: not trustworthy
+        const monthly = sum.map((s, i) => s / n[i]);
+        const monthRain = rain.map((r, i) => (r / n[i]) * 30.44); // mean month, any number of years
+        const annualP = monthRain.reduce((a, b) => a + b, 0);
+        const summer = lat >= 0 ? [3, 4, 5, 6, 7, 8] : [9, 10, 11, 0, 1, 2]; // Apr-Sep north
+        const summerP = summer.reduce((a, m) => a + monthRain[m], 0);
+        const winter = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].filter((m) => !summer.includes(m));
+        return {
+            annualP: Math.round(annualP),
+            driestMonth: Math.min(...monthRain),
+            summerDriest: Math.min(...summer.map((m) => monthRain[m])),
+            winterWettest: Math.max(...winter.map((m) => monthRain[m])),
+            meanT: monthly.reduce((a, b) => a + b, 0) / 12,
+            warmMonth: Math.max(...monthly),
+            coldMonth: Math.min(...monthly),
+            monthsAbove10: monthly.filter((t) => t >= 10).length,
+            summerShare: annualP > 0 ? summerP / annualP : 0.5,
+        };
+    }
+
+    const CITY_POPULATION = 500000;
+
+    /**
+     * Pick the biome from measured facts { elevation, sea, relief, climate, population },
+     * any of which may be missing. The climate tests follow Köppen. Order matters:
+     * mountains and the cold north win even by the sea, real deserts stay deserts on
+     * the coast (Dubai), the sea beats a skyline (Mumbai), a big city beats the
+     * countryside, then the climate decides the countryside.
+     * Returns { biome, why, tropical }: `why` is a short human reason and `tropical`
+     * (no month below 18 °C) puts palms on a tropical coast.
+     */
+    function classifyBiome(f) {
+        const c = f.climate || null;
+        const tropical = !!(c && c.coldMonth >= 18);
+        const out = (biome, why) => ({ biome, why, tropical });
+        const elev = Number.isFinite(f.elevation) ? f.elevation : null;
+        const relief = f.relief || 0;
+        // Height alone is not mountains: Denver, Nairobi and Johannesburg sit on high
+        // plains. Only very high places count without relief (La Paz, Lhasa).
+        if (elev !== null && elev >= 2500) return out("alpine", `${Math.round(elev)} m above sea level`);
+        if (elev !== null && elev >= 800 && relief >= 1000) {
+            return out("alpine", `mountains: ${Math.round(relief)} m of relief nearby`);
+        }
+        if (c && c.warmMonth < 10) return out("tundra", "tundra: no month above 10 °C");
+        // Subarctic: few warm months. Continental winters grow boreal forest (Dfc);
+        // mild oceanic ones stay treeless and windswept (Iceland, Cfc).
+        const subarctic = c && c.warmMonth < 22 && (c.monthsAbove10 < 4 || (c.monthsAbove10 <= 4 && c.coldMonth <= -10));
+        if (subarctic && c.coldMonth <= -3) return out("taiga", `boreal: ${c.monthsAbove10} months above 10 °C`);
+        if (subarctic) return out("tundra", `subpolar: ${c.monthsAbove10} months above 10 °C`);
+        let arid = false;
+        let strictArid = false;
+        if (c) {
+            // Köppen arid threshold (mm): 20 x mean temperature, plus 280 when rain
+            // comes in summer, 140 when mixed. Below half of it is true desert (BW).
+            // Very hot semi-arid places also count: the reanalysis grid reads wetter
+            // than desert cities (Phoenix: ~350 mm against ~200 mm measured).
+            const extra = c.summerShare >= 0.7 ? 280 : c.summerShare <= 0.3 ? 0 : 140;
+            const threshold = Math.max(0, 20 * c.meanT + extra);
+            const hotSteppe = c.warmMonth >= 30 && c.annualP < threshold * 0.75;
+            if (c.annualP < threshold * 0.5 || hotSteppe) return out("desert", `dry: ${c.annualP} mm of rain a year`);
+            // Semi-arid steppe (BS), with a margin for the same wet bias, or the cold
+            // continental signature: hard winters and little rain (Mongolia, Kazakhstan).
+            strictArid = c.annualP < threshold;
+            arid = c.annualP < threshold * 1.25 || (c.coldMonth <= -10 && c.warmMonth >= 18 && c.annualP < 450);
+        }
+        if (f.sea >= 2) return out("coastal", "the sea is within 10 km");
+        if (f.population >= CITY_POPULATION) {
+            return out("city", `city of ${(f.population / 1e6).toFixed(1)} million people`);
+        }
+        if (c && tropical) {
+            // Af: wet all year; Am: a short dry season the monsoon makes up for. Aw and
+            // tropical steppe (BSh) dry out for months: grassland with scattered trees.
+            const dry = Math.round(c.driestMonth);
+            if (!arid && (dry >= 60 || dry >= 100 - c.annualP / 25)) {
+                return out("rainforest", `tropical rainforest: ${c.annualP} mm of rain a year`);
+            }
+            return out("savanna", `tropical with a dry season (${dry} mm in the driest month)`);
+        }
+        const steppe = out("steppe", `semi-arid: ${c ? c.annualP : 0} mm of rain a year`);
+        if (strictArid) return steppe;
+        // Cs: dry summers (driest summer month under 40 mm and a third of the wettest
+        // winter month) with mild winters. Checked before the steppe margin so that
+        // borderline places such as Madrid stay Mediterranean.
+        if (c && c.coldMonth > -3 && c.summerDriest < 40 && c.summerDriest < c.winterWettest / 3) {
+            return out("mediterranean", "dry summers and wet winters");
+        }
+        if (arid) return steppe;
+        return out("meadow", "temperate countryside");
     }
 
     /** Format wind speed (input in km/h) according to windUnits and temp units. */
@@ -369,6 +522,10 @@
         normalizePetName,
         petSpriteUrls,
         biomeFor,
+        terrainPoints,
+        terrainFacts,
+        climateFromDaily,
+        classifyBiome,
         formatWind,
         alertsFor,
         isSpriteFile,

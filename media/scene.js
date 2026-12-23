@@ -308,8 +308,17 @@
     // ---------- biomes & cozy props ----------
     function currentBiome() {
         if (settings.biome && settings.biome !== "auto") return settings.biome;
+        // Measured by the extension (elevation, climate, population); the coarse
+        // latitude guess is only for when that could not be fetched.
+        if (data && data.terrain && data.terrain.biome) return data.terrain.biome;
         const loc = location();
         return SH.biomeFor(loc.lat, loc.lon);
+    }
+
+    /** Tropical (no month below 18 °C): palms on the coast. Latitude guess when not measured. */
+    function isTropical() {
+        if (data && data.terrain && typeof data.terrain.tropical === "boolean") return data.terrain.tropical;
+        return Math.abs(location().lat) < 23.5;
     }
 
     function currentProp() {
@@ -317,11 +326,57 @@
         if (p !== "auto") return p;
         const b = currentBiome();
         if (b === "city") return "none";
-        if (b === "desert") return "tent";
+        if (b === "desert" || b === "savanna" || b === "steppe" || b === "rainforest") return "tent";
         if (b === "coastal") return "none";
+        if (b === "tundra" || b === "taiga") return "cabin";
         const loc = location();
         return (Math.abs(Math.round(loc.lat * 10 + loc.lon * 10)) % 3 === 0) ? "tent" : "cabin";
     }
+
+    // ---------- biome looks ----------
+    // Tree mix per biome: spacing (min, extra random), chance per slot, and the kind.
+    const TREE_PLANS = {
+        meadow: { step: [4, 10], p: 0.75, pick: (r) => (r < 0.5 ? "pine" : "broad") },
+        coastal: { step: [4, 10], p: 0.75, pick: (r) => (r < 0.5 ? "pine" : "broad") },
+        alpine: { step: [3, 7], p: 0.85, pick: (r) => (r < 0.92 ? "pine" : "broad") },
+        rainforest: { step: [2, 4], p: 0.95, pick: (r) => (r < 0.72 ? "jungle" : "palm") },
+        savanna: { step: [10, 22], p: 0.7, pick: (r) => (r < 0.6 ? "acacia" : "shrub") },
+        steppe: { step: [8, 16], p: 0.55, pick: (r) => (r < 0.85 ? "shrub" : "rock") },
+        mediterranean: { step: [5, 10], p: 0.75, pick: (r) => (r < 0.45 ? "cypress" : "olive") },
+        taiga: { step: [2, 4], p: 0.92, pick: (r) => (r < 0.9 ? "pine" : "broad") },
+        tundra: { step: [9, 18], p: 0.5, pick: (r) => (r < 0.55 ? "rock" : "shrub") },
+    };
+    // Height range in art pixels (scaled with the view for real trees).
+    const TREE_SIZES = {
+        broad: [3, 6], pine: [3, 6], jungle: [5, 9], palm: [5, 8], acacia: [4, 6],
+        cypress: [5, 8], olive: [3, 5], shrub: [1, 2], rock: [1, 2],
+    };
+    // Evergreen leaf colours [light, dark]; seasonal trees use SEASONS instead.
+    const LEAVES = {
+        jungle: [[[40, 120, 52], [24, 86, 38]], [[58, 142, 62], [34, 102, 44]], [[30, 104, 60], [18, 74, 42]]],
+        palm: [[[78, 156, 70], [48, 112, 48]]],
+        acacia: [[[112, 134, 58], [80, 100, 40]]],
+        cypress: [[[38, 72, 46], [24, 52, 32]]],
+        olive: [[[132, 146, 104], [98, 110, 76]]],
+    };
+    // Ground colours: [back, back rim, front, front rim, hill]; hill may differ by season.
+    const BIOME_GROUND = {
+        rainforest: { back: [70, 110, 96], backRim: [110, 150, 130], front: [42, 92, 60], frontRim: [70, 130, 80], hill: () => [44, 104, 48] },
+        savanna: { back: [150, 128, 104], backRim: [190, 166, 130], front: [130, 104, 74], frontRim: [170, 140, 100], hill: () => [176, 150, 78] },
+        steppe: { back: [134, 138, 150], backRim: [180, 184, 196], front: [120, 116, 92], frontRim: [160, 154, 118], hill: (s) => (s === "winter" ? [120, 112, 92] : s === "spring" ? [118, 140, 72] : [150, 146, 86]) },
+        taiga: { back: [96, 112, 134], backRim: [156, 170, 192], front: [56, 70, 74], frontRim: [96, 110, 112], hill: (s) => (s === "winter" ? [88, 92, 98] : [50, 78, 52]) },
+        tundra: { back: [150, 164, 186], backRim: [214, 224, 238], front: [104, 100, 90], frontRim: [146, 140, 124], hill: (s) => (s === "summer" ? [104, 116, 76] : [112, 108, 88]) },
+        mediterranean: { back: [140, 146, 164], backRim: [190, 196, 212], front: [128, 118, 84], frontRim: [170, 156, 110], hill: (s) => (s === "summer" || s === "autumn" ? [150, 136, 76] : [84, 118, 62]) },
+    };
+    // Small ground details: flowers, dry grass, lichen. Replaces the season's flowers.
+    const BIOME_ACCENTS = {
+        rainforest: { accents: [[220, 60, 60], [250, 170, 40], [240, 90, 160]], rate: 0.15 },
+        savanna: { accents: [[214, 190, 110], [190, 160, 80]], rate: 0.35 },
+        steppe: { accents: [[190, 180, 110], [170, 160, 96], [220, 210, 150]], rate: 0.3 },
+        tundra: { accents: [[200, 90, 70], [230, 230, 220], [150, 150, 140]], rate: 0.25 },
+        taiga: { accents: [[120, 80, 140], [236, 236, 230]], rate: 0.08 },
+        mediterranean: { accents: [[180, 120, 210], [250, 226, 110]], rate: 0.15 },
+    };
 
     // ---------- terrain ----------
     let back = [], front = [], hills = [], stars = [], trees = [], accents = [];
@@ -375,7 +430,25 @@
                 back[x] = Math.round(back[x] * fade);
                 front[x] = Math.round(front[x] * fade);
             }
+        } else if (biome === "rainforest") {
+            back = ridge(rnd, 24, H * 0.3, H * 0.5, 0.5, 0.95, 2);
+            front = ridge(rnd, 18, H * 0.2, H * 0.34, 0.45, 0.9, 2);
+        } else if (biome === "savanna") {
+            // Low distant hills with flat tops, like kopjes and mesas.
+            back = ridge(rnd, 40, H * 0.1, H * 0.26, 0.25, 0.45, 1).map((v) => Math.min(v, Math.round(H * 0.18)));
+            front = ridge(rnd, 30, H * 0.06, H * 0.14, 0.2, 0.4, 1);
+        } else if (biome === "steppe") {
+            back = ridge(rnd, 36, H * 0.12, H * 0.24, 0.3, 0.55, 1);
+            front = ridge(rnd, 28, H * 0.06, H * 0.14, 0.25, 0.45, 1);
+        } else if (biome === "taiga") {
+            back = ridge(rnd, 26, H * 0.2, H * 0.36, 0.5, 0.9, 2);
+            front = ridge(rnd, 20, H * 0.12, H * 0.24, 0.45, 0.85, 2);
+        } else if (biome === "tundra") {
+            // Icy mountains far off over a flat, open plain.
+            back = ridge(rnd, 22, H * 0.22, H * 0.42, 0.7, 1.2, 2);
+            front = ridge(rnd, 30, H * 0.05, H * 0.11, 0.25, 0.45, 1);
         } else {
+            // meadow and mediterranean
             back = ridge(rnd, 26, H * 0.32, H * 0.55, 0.55, 1.1, 2);
             front = ridge(rnd, 18, H * 0.18, H * 0.36, 0.5, 1.0, 2);
         }
@@ -428,13 +501,14 @@
         trees = [];
         if (biome !== "desert" && biome !== "city") {
             const scale = clamp(H / 60, 0.7, 1.6);
-            const stepMin = biome === "alpine" ? 3 : 4;
-            const stepMax = biome === "alpine" ? 7 : 10;
+            const plan = TREE_PLANS[biome] || TREE_PLANS.meadow;
+            const palms = biome === "coastal" && isTropical();
             const xEnd = biome === "coastal" ? Math.floor(W * 0.4) : W - 2;
-            for (let x = 2 + Math.floor(rnd() * 6); x < xEnd; x += stepMin + Math.floor(rnd() * stepMax)) {
-                if (rnd() < (biome === "alpine" ? 0.85 : 0.75)) {
-                    trees.push({ x, h: Math.round(lerp(3, 6, rnd()) * scale), pine: biome === "alpine" ? rnd() < 0.92 : rnd() < 0.5, ph: rnd() * 6.28, k: rnd(), shake: 0 });
-                }
+            for (let x = 2 + Math.floor(rnd() * 6); x < xEnd; x += plan.step[0] + Math.floor(rnd() * plan.step[1])) {
+                if (rnd() >= plan.p) continue;
+                const kind = palms ? (rnd() < 0.8 ? "palm" : "broad") : plan.pick(rnd());
+                const [lo, hi] = TREE_SIZES[kind] || TREE_SIZES.broad;
+                trees.push({ x, h: Math.max(1, Math.round(lerp(lo, hi, rnd()) * (lo > 2 ? scale : 1))), kind, pine: kind === "pine", ph: rnd() * 6.28, k: rnd(), shake: 0 });
             }
         }
 
@@ -541,11 +615,18 @@
             backBase = [78, 84, 102]; backRim = [116, 122, 142];
             frontBase = [56, 60, 76]; frontRim = [92, 98, 114];
             hillBase = [58, 60, 68];
+        } else if (BIOME_GROUND[biome]) {
+            const g = BIOME_GROUND[biome];
+            backBase = g.back; backRim = g.backRim;
+            frontBase = g.front; frontRim = g.frontRim;
+            hillBase = g.hill(env.season);
         }
-        const noCaps = biome === "desert" || biome === "city";
+        // Tropical hills never hold snow; the tundra's far mountains are white well down.
+        const noCaps = biome === "desert" || biome === "city" || biome === "rainforest" || biome === "savanna";
+        const capDrop = biome === "alpine" ? 0.25 : biome === "tundra" ? 0.35 : 0;
         const layers = [
-            { h: back, base: backBase, rim: backRim, snow: [238, 242, 250], aerial: 0.35, fog: 0.55, cap: noCaps ? Infinity - 1 : backMax * (capBase - (biome === "alpine" ? 0.25 : 0) - 0.4 * snowCover) },
-            { h: front, base: frontBase, rim: frontRim, snow: [226, 232, 242], aerial: 0.14, fog: 0.4, cap: noCaps ? Infinity - 1 : frontMax * (capBase + 0.04 - (biome === "alpine" ? 0.2 : 0) - 0.5 * snowCover) },
+            { h: back, base: backBase, rim: backRim, snow: [238, 242, 250], aerial: 0.35, fog: 0.55, cap: noCaps ? Infinity - 1 : backMax * (capBase - capDrop - 0.4 * snowCover) },
+            { h: front, base: frontBase, rim: frontRim, snow: [226, 232, 242], aerial: 0.14, fog: 0.4, cap: noCaps ? Infinity - 1 : frontMax * (capBase + 0.04 - capDrop * 0.8 - 0.5 * snowCover) },
             { h: hills, base: hillBase, rim: mul(hillBase, 1.32), snow: [220, 226, 236], aerial: 0, fog: 0.22, cap: Infinity },
         ];
         for (const ly of layers) {
@@ -582,10 +663,11 @@
             }
         }
         // Flowers / fallen leaves on the hills, hidden under snow.
-        if (S.accents.length && biome !== "desert" && biome !== "city") {
-            const accentCols = S.accents.map((c) => rgb(prep(c, 0, 0.22)));
+        const AC = BIOME_ACCENTS[biome] || S;
+        if (AC.accents.length && biome !== "desert" && biome !== "city") {
+            const accentCols = AC.accents.map((c) => rgb(prep(c, 0, 0.22)));
             for (const a of accents) {
-                if (a.k >= S.rate) continue;
+                if (a.k >= AC.rate) continue;
                 if (snowCover * (1 - (snowClear[a.x] || 0)) > 0.2) continue; // still under snow
                 tctx.fillStyle = accentCols[Math.floor(a.c * accentCols.length)];
                 tctx.fillRect(a.x, H - hills[a.x] + 1 + a.dy, 1, 1);
@@ -772,16 +854,81 @@
         const lean = wk > 35 ? windDir() : 0;
         const snowy = snowCover > 0.35;
         const alpinePineCols = [shade([42, 92, 58]), shade([26, 62, 40])];
+        const evergreen = Object.fromEntries(Object.entries(LEAVES).map(([k, v]) => [k, v.map(([l, d]) => [shade(l), shade(d)])]));
+        const biome = currentBiome();
+        const shrubCols = biome === "tundra" ? [shade([118, 100, 62]), shade([86, 72, 46])]
+            : biome === "savanna" ? [shade([150, 140, 70]), shade([112, 104, 50])]
+            : [shade([124, 128, 70]), shade([96, 100, 54])];
+        const rockCols = [shade([128, 126, 122]), shade([92, 90, 88]), shade([160, 158, 152])];
         for (const t of trees) {
             const base = H - hills[t.x];
+            if (t.kind === "rock") {
+                const w = t.h + 1;
+                ctx.fillStyle = rockCols[1];
+                ctx.fillRect(t.x - (w >> 1), base - t.h, w, t.h);
+                ctx.fillStyle = snowy ? snowC : rockCols[2];
+                ctx.fillRect(t.x - (w >> 1), base - t.h, w - 1, 1);
+                continue;
+            }
             const shake = t.shake > 0.05 ? Math.round(Math.sin(time * 38 + t.ph) * 2 * t.shake) : 0;
             const s = clamp(Math.round(Math.sin(time * (1.4 + wk * 0.04) + t.ph) * amp) + lean + shake, -2, 2);
-            const trunkH = Math.max(1, Math.round(t.h * 0.35));
+            if (t.kind === "shrub") {
+                const [l, d] = shrubCols;
+                ctx.fillStyle = l;
+                ctx.fillRect(t.x - 1 + (t.h > 1 ? s >> 1 : 0), base - t.h, 3, t.h);
+                ctx.fillStyle = d;
+                ctx.fillRect(t.x + 1, base - 1, 1, 1);
+                if (snowy) { ctx.fillStyle = snowC; ctx.fillRect(t.x - 1, base - t.h, 2, 1); }
+                continue;
+            }
+            if (t.kind === "palm") {
+                // Curved trunk leaning with the wind, fronds drooping both ways.
+                const [leaf, dark] = evergreen.palm[0];
+                const lean = t.k < 0.5 ? -1 : 1;
+                let tx = t.x;
+                ctx.fillStyle = trunk;
+                for (let r = 0; r < t.h; r++) {
+                    const f = r / t.h;
+                    tx = t.x + Math.round(lean * f * f * 2 + s * f);
+                    ctx.fillRect(tx, base - 1 - r, 1, 1);
+                }
+                const ty = base - t.h;
+                ctx.fillStyle = leaf;
+                ctx.fillRect(tx - 2, ty, 5, 1);
+                ctx.fillRect(tx - 1, ty - 1, 3, 1);
+                ctx.fillStyle = dark;
+                ctx.fillRect(tx - 3, ty + 1, 1, 1);
+                ctx.fillRect(tx + 3, ty + 1, 1, 1);
+                ctx.fillRect(tx - 2 + s, ty + 1, 1, 1);
+                ctx.fillRect(tx + 2 + s, ty + 1, 1, 1);
+                ctx.fillStyle = shade([110, 76, 40]);
+                ctx.fillRect(tx, ty + 1, 1, 1); // coconuts
+                if (snowy) { ctx.fillStyle = snowC; ctx.fillRect(tx - 1, ty - 1, 2, 1); }
+                continue;
+            }
+            if (t.kind === "acacia") {
+                // Thin trunk forking into a wide flat-topped canopy.
+                const [leaf, dark] = evergreen.acacia[0];
+                const top = base - t.h;
+                ctx.fillStyle = trunk;
+                ctx.fillRect(t.x, top + 2, 1, t.h - 2);
+                ctx.fillRect(t.x - 1, top + 2, 1, 1);
+                ctx.fillRect(t.x + 1, top + 2, 1, 1);
+                const cw = 5 + (t.h > 4 ? 2 : 0);
+                ctx.fillStyle = leaf;
+                ctx.fillRect(t.x - (cw >> 1) + s, top, cw, 1);
+                ctx.fillStyle = dark;
+                ctx.fillRect(t.x - (cw >> 1) - 1 + s, top + 1, cw + 2, 1);
+                if (snowy) { ctx.fillStyle = snowC; ctx.fillRect(t.x - (cw >> 1) + s, top, cw, 1); }
+                continue;
+            }
+            const trunkH = t.kind === "cypress" ? 1 : Math.max(1, Math.round(t.h * (t.kind === "jungle" ? 0.4 : 0.35)));
             const crownH = t.h - trunkH;
             const top = base - t.h;
             ctx.fillStyle = trunk;
             ctx.fillRect(t.x, base - trunkH, 1, trunkH);
-            if (!leafCols && !t.pine) {
+            const ever = evergreen[t.kind];
+            if (!leafCols && !t.pine && !ever) {
                 // Bare winter tree: the upper trunk and twigs sway.
                 for (let r = 0; r < crownH; r++) {
                     const off = r < crownH / 2 ? s : 0;
@@ -796,12 +943,16 @@
                 }
                 continue;
             }
-            const [leaf, dark] = leafCols ? leafCols[Math.floor(t.k * leafCols.length)] : alpinePineCols;
+            const [leaf, dark] = ever ? ever[Math.floor(t.k * ever.length)]
+                : t.pine && biome === "taiga" ? alpinePineCols
+                : leafCols ? leafCols[Math.floor(t.k * leafCols.length)] : alpinePineCols;
             for (let r = 0; r < crownH; r++) {
                 const off = r < crownH / 2 ? s : r < crownH * 0.8 ? Math.trunc(s / 2) : 0;
                 let w;
                 if (crownH < 3) w = r === 0 ? 1 : 3;
                 else if (t.pine) w = Math.min(5, 1 + 2 * Math.round((r * 2) / (crownH - 1)));
+                else if (t.kind === "cypress") w = r === 0 || r === crownH - 1 ? 1 : 3; // tall flame shape
+                else if (t.kind === "jungle") w = r === 0 ? 5 : r === crownH - 1 ? 3 : 7; // big wide crown
                 else w = r === 0 || r === crownH - 1 ? 3 : 5;
                 const x0 = t.x + off - (w >> 1);
                 ctx.fillStyle = leaf;
@@ -1150,6 +1301,12 @@
         const x = t.x, y = H - hills[t.x] - t.h + 1;
         const leafOpts = { sp: 10, up: 6, g: 12, sway: 6, life: 6, drag: 0.8, land: true };
         if (snowCover > 0.35) spawnBits(x, y, 6, [[240, 244, 250]], { sp: 8, up: 4, g: 30, life: 1.2 });
+        if (t.kind === "rock") return;
+        if (LEAVES[t.kind] || t.kind === "shrub") {
+            const [l, d] = (LEAVES[t.kind] || [[[124, 128, 70], [96, 100, 54]]])[0];
+            spawnBits(x, y, 4, [l, d], leafOpts);
+            return;
+        }
         if (!S.trees) return; // bare winter tree
         const seasonName = lastEnv ? lastEnv.season : "summer";
         if (seasonName === "autumn") spawnBits(x, y, 9, [[214, 124, 42], [226, 182, 58], [186, 64, 44]], leafOpts);
@@ -2045,6 +2202,7 @@
             $("place").title = loc.approx
                 ? "Approximate: detected from your IP address (a VPN moves it). Click to switch location."
                 : "Click to switch location";
+            if (data.terrain && data.terrain.why) $("place").title += `\nLandscape: ${data.terrain.biome} (${data.terrain.why})`;
         } else {
             info.classList.add("hidden");
         }
@@ -2120,7 +2278,9 @@
         offline = !!m.offline;
         errorMsg = m.error || null;
         const newData = m.data;
-        const newSeed = newData ? `${newData.location.lat.toFixed(2)},${newData.location.lon.toFixed(2)}` : "";
+        const newSeed = newData
+            ? `${newData.location.lat.toFixed(2)},${newData.location.lon.toFixed(2)},${(newData.terrain || {}).biome || ""}`
+            : "";
         data = newData || data;
 
         const { type, t } = computeTarget();
@@ -2168,7 +2328,7 @@
         shelters: () => {
             const out = [];
             if (prop) out.push({ kind: prop.kind, x: prop.x });
-            for (const t of trees) out.push({ kind: "tree", x: t.x });
+            for (const t of trees) if (t.kind !== "rock" && t.kind !== "shrub") out.push({ kind: "tree", x: t.x });
             for (const c of cacti) out.push({ kind: "cactus", x: c.x });
             return out;
         },

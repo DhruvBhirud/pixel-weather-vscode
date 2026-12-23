@@ -59,6 +59,7 @@ test("hot or high UV by day: sun hat; desert warmth is enough", () => {
     assert.equal(wear({ hot: true, tempC: 33 }).head, "sunHat");
     assert.equal(wear({ uv: 8 }).head, "sunHat");
     assert.equal(wear({ biome: "desert", tempC: 26 }).head, "sunHat");
+    assert.equal(wear({ biome: "savanna", tempC: 26 }).head, "sunHat");
     assert.equal(wear({ hot: true, tempC: 33, night: true }).head, null);
 });
 

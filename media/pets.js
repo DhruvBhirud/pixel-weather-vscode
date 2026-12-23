@@ -262,9 +262,9 @@
 
     // ---------- weather & biome behaviour ----------
 
-    /** Colder places feel cold sooner: mountains, and desert nights. */
+    /** Colder places feel cold sooner: mountains, the far north, and desert nights. */
     function coldThreshold(env) {
-        if (env.biome === "alpine") return 8;
+        if (env.biome === "alpine" || env.biome === "taiga" || env.biome === "tundra") return 8;
         if (env.biome === "desert" && env.night) return 12;
         return 3;
     }
@@ -301,8 +301,9 @@
             if (roof && Math.abs(roof.x - p.x) < W * 0.6) return { x: roof.x + spread(p, alive), why: "shelter" };
             return null; // nowhere to go: the huddle rule takes over
         }
-        if (env.biome === "desert" && !env.night && isHot(env)) {
-            const shade = nearest(shelters.filter((s) => s.kind === "cactus" || s.kind === "tent"), p.x);
+        if ((env.biome === "desert" || env.biome === "savanna") && !env.night && isHot(env)) {
+            // Cactus or tent shade in the desert; the acacias on the savanna.
+            const shade = nearest(shelters.filter((s) => s.kind === "cactus" || s.kind === "tent" || (env.biome === "savanna" && s.kind === "tree")), p.x);
             if (shade) return { x: shade.x + 2 + spread(p, alive) * 0.6, why: "shade" };
         }
         if (!env.night) {

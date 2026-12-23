@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.2
+
+- The `auto` biome is now measured from the real location instead of guessed from
+  latitude: terrain height and relief, distance to the sea, five years of temperature and
+  rain (Köppen aridity), and the place's population. Hover the place name, or open
+  **Preview a Biome…**, to see why a biome was chosen. Cached for six months per location;
+  the old latitude guess is kept as the offline fallback.
+- Six new biomes, chosen by Köppen climate class: rainforest (jungle canopy and palms),
+  savanna (golden grass, acacias, flat-topped hills), steppe (open dry grassland), mediterranean
+  (cypress and olive trees on sun-dried hills), taiga (dense pine forest) and tundra (treeless
+  moss plain under icy mountains). Tropical coasts get palm trees. Pets feel the cold sooner in
+  the taiga and tundra, and seek acacia shade on a hot savanna.
+
 ## 1.5.1
 
 - Fight mode (`pixelWeather.pets.fight`, **Toggle Pet Fight Mode**): with two or more pets

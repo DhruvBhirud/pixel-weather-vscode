@@ -82,7 +82,64 @@ async function geocode(query) {
     const j = await getJson(url);
     const pick = S.pickGeocodeResult(j.results, hint);
     if (!pick) throw new Error(`Location "${query}" not found`);
-    return { lat: pick.latitude, lon: pick.longitude, name: pick.name, country: pick.country || "" };
+    return {
+        lat: pick.latitude,
+        lon: pick.longitude,
+        name: pick.name,
+        country: pick.country || "",
+        population: pick.population || 0,
+    };
+}
+
+const TERRAIN_MS = 180 * 24 * 60 * 60 * 1000; // land and climate barely change: re-measure twice a year
+const TERRAIN_TIMEOUT = 8000;
+const TERRAIN_RULES = 2; // bump when classifyBiome changes, so cached places are measured again
+
+/**
+ * Population of the named place: from the geocoder when the user typed a place,
+ * else a name lookup that must land within 40 km of the coordinates (the IP
+ * services give a city name). Typed coordinates have no name, so 0.
+ */
+async function placePopulation(loc) {
+    if (Number.isFinite(loc.population)) return loc.population;
+    if (!loc.name || S.parseCoords(loc.name)) return 0;
+    const j = await getJson(
+        "https://geocoding-api.open-meteo.com/v1/search?count=10&language=en&format=json&name=" +
+            encodeURIComponent(loc.name),
+        TERRAIN_TIMEOUT
+    );
+    const km = (r) => Math.hypot(r.latitude - loc.lat, (r.longitude - loc.lon) * Math.cos((loc.lat * Math.PI) / 180)) * 111;
+    const near = (j.results || []).filter((r) => km(r) <= 40).sort((a, b) => km(a) - km(b));
+    return near.length ? near[0].population || 0 : 0;
+}
+
+/**
+ * Measure the place for the "auto" biome (see classifyBiome in shared.js):
+ * elevation samples around it, the last five years' climate and the population.
+ * Each part fails quietly; with no elevation at all it returns null and the
+ * webview falls back to the coarse offline guess.
+ */
+async function fetchTerrain(loc) {
+    const pts = S.terrainPoints(loc.lat, loc.lon);
+    // The five last full years: one year alone can be freakishly wet or dry.
+    const year = new Date().getUTCFullYear() - 1;
+    const elev = getJson(
+        `https://api.open-meteo.com/v1/elevation?latitude=${pts.lats.join(",")}&longitude=${pts.lons.join(",")}`,
+        TERRAIN_TIMEOUT
+    );
+    const climate = getJson(
+        `https://archive-api.open-meteo.com/v1/archive?latitude=${loc.lat}&longitude=${loc.lon}` +
+            `&start_date=${year - 4}-01-01&end_date=${year}-12-31&daily=temperature_2m_mean,precipitation_sum&timezone=UTC`,
+        TERRAIN_TIMEOUT
+    );
+    const [e, c, p] = await Promise.allSettled([elev, climate, placePopulation(loc)]);
+    if (e.status !== "fulfilled" || !Array.isArray(e.value.elevation)) return null;
+    const facts = S.terrainFacts(e.value.elevation, pts);
+    facts.climate = c.status === "fulfilled" ? S.climateFromDaily(c.value.daily, loc.lat) : null;
+    facts.population = p.status === "fulfilled" ? p.value : 0;
+    const { biome, why, tropical } = S.classifyBiome(facts);
+    // A partial measurement is used but not cached, so the next refresh completes it.
+    return { biome, why, tropical, complete: !!facts.climate && p.status === "fulfilled" };
 }
 
 async function fetchWeather(loc, units) {
@@ -324,6 +381,30 @@ class WeatherProvider {
         return loc;
     }
 
+    /** The measured biome for a location, cached per ~1 km so it is fetched rarely. */
+    async terrainFor(loc) {
+        const key = `${loc.lat.toFixed(2)},${loc.lon.toFixed(2)}`;
+        const cache = this.context.globalState.get("pixelWeather.terrain") || {};
+        const hit = cache[key] && cache[key].rules === TERRAIN_RULES ? cache[key] : null;
+        const pick = (t) => ({ biome: t.biome, why: t.why, tropical: !!t.tropical });
+        if (hit && Date.now() - hit.at < TERRAIN_MS) return pick(hit);
+        let t = null;
+        try {
+            t = await fetchTerrain(loc);
+        } catch (e) {
+            t = null;
+        }
+        if (!t) return hit ? pick(hit) : null; // stale beats nothing
+        if (t.complete) {
+            const keep = Object.entries(cache).sort((a, b) => b[1].at - a[1].at).slice(0, 19);
+            await this.context.globalState.update("pixelWeather.terrain", {
+                ...Object.fromEntries(keep),
+                [key]: { ...pick(t), at: Date.now(), rules: TERRAIN_RULES },
+            });
+        }
+        return pick(t);
+    }
+
     async refresh(userInitiated = false, { redetect = false } = {}) {
         if (this.loading) return;
         this.loading = true;
@@ -341,11 +422,12 @@ class WeatherProvider {
             } else {
                 loc = await this.autoLocation(redetect);
             }
-            const [weather, extras] = await Promise.all([
+            const [weather, extras, terrain] = await Promise.all([
                 fetchWeather(loc, cfg.get("units", "celsius")),
                 fetchExtras(loc),
+                this.terrainFor(loc),
             ]);
-            this.data = { ...weather, ...extras };
+            this.data = { ...weather, ...extras, terrain };
             this.offline = false;
             await this.context.globalState.update("pixelWeather.lastData", this.data);
             this.maybeNotifyAlerts();
@@ -812,12 +894,24 @@ function activate(context) {
 
     reg("pixelWeather.previewBiome", async () => {
         const items = [
-            { label: "$(globe) Auto (location biome)", value: "auto", description: "back to setting / location default" },
+            {
+                label: "$(globe) Auto (location biome)",
+                value: "auto",
+                description: provider.data && provider.data.terrain
+                    ? `${provider.data.terrain.biome}: ${provider.data.terrain.why}`
+                    : "back to setting / location default",
+            },
             { label: "meadow", value: "meadow", description: "hills, flowers & mixed trees" },
             { label: "alpine", value: "alpine", description: "steep snowy peaks & pine forest" },
             { label: "desert", value: "desert", description: "warm dunes & cacti" },
             { label: "coastal", value: "coastal", description: "ocean waves & sun/moon reflections" },
             { label: "city", value: "city", description: "skyline with glowing night windows" },
+            { label: "rainforest", value: "rainforest", description: "dense jungle canopy, palms & tropical flowers" },
+            { label: "savanna", value: "savanna", description: "golden grass, acacias & flat-topped hills" },
+            { label: "steppe", value: "steppe", description: "open dry grassland, shrubs & rocks" },
+            { label: "mediterranean", value: "mediterranean", description: "cypress & olive trees on sun-dried hills" },
+            { label: "taiga", value: "taiga", description: "endless dark pine forest" },
+            { label: "tundra", value: "tundra", description: "treeless moss plain under icy mountains" },
         ];
         const pick = await vscode.window.showQuickPick(items, { title: "Preview biome (temporary, resets on reload)" });
         if (!pick) return;
@@ -924,4 +1018,4 @@ function activate(context) {
 
 function deactivate() {}
 
-module.exports = { activate, deactivate, _test: { geocode, fetchWeather, fetchExtras, detectLocation } };
+module.exports = { activate, deactivate, _test: { geocode, fetchWeather, fetchExtras, detectLocation, fetchTerrain } };

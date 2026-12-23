@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -320,10 +320,16 @@
             "alpine",
             "desert",
             "coastal",
-            "city"
+            "city",
+            "rainforest",
+            "savanna",
+            "steppe",
+            "mediterranean",
+            "taiga",
+            "tundra"
           ],
           "default": "auto",
-          "markdownDescription": "Landscape biome (`auto` picks one from the location's latitude and climate)."
+          "markdownDescription": "Landscape biome (`auto` measures the location: mountains, distance to the sea, climate and population, and picks one of eleven)."
         },
         "pixelWeather.prop": {
           "type": "string",

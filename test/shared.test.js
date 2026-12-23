@@ -194,14 +194,96 @@ test("formatAge", () => {
 test("biomeFor picks climate-appropriate biomes deterministically", () => {
     assert.equal(S.biomeFor(25.2, 55.3), "desert", "Dubai");
     assert.equal(S.biomeFor(46.02, 7.75), "alpine", "Zermatt");
-    assert.equal(S.biomeFor(69.65, 18.96), "alpine", "Tromsø");
+    assert.equal(S.biomeFor(69.65, 18.96), "tundra", "Tromsø");
+    assert.equal(S.biomeFor(62.03, 129.73), "taiga", "Yakutsk");
+    assert.equal(S.biomeFor(43.32, 11.33), "mediterranean", "Siena");
+    assert.equal(S.biomeFor(-3.1, -60.02), "rainforest", "Manaus");
     assert.equal(S.biomeFor(-33.87, 151.21), "coastal", "Sydney");
     assert.equal(S.biomeFor(19.07, 72.88), "coastal", "Mumbai");
-    const valid = new Set(["meadow", "alpine", "desert", "coastal", "city"]);
+    const valid = new Set(["meadow", "alpine", "desert", "coastal", "city", "rainforest", "savanna", "steppe", "mediterranean", "taiga", "tundra"]);
     const b1 = S.biomeFor(18.52, 73.85);
     const b2 = S.biomeFor(18.52, 73.85);
     assert.equal(b1, b2, "deterministic");
     assert.ok(valid.has(b1));
+});
+
+// Facts measured on real data (Open-Meteo elevation + 2021-2025 archive), rounded.
+const climate = (annualP, meanT, warmMonth, coldMonth, monthsAbove10, summerShare = 0.5, rain = {}) =>
+    ({ annualP, meanT, warmMonth, coldMonth, monthsAbove10, summerShare,
+        driestMonth: 30, summerDriest: 50, winterWettest: 60, ...rain });
+
+test("classifyBiome picks the landscape from measured facts", () => {
+    const b = (f) => S.classifyBiome(f).biome;
+    // Mountains need relief; height alone is a high plain.
+    assert.equal(b({ elevation: 1608, relief: 1590, sea: 0, climate: climate(1018, 4.4, 13.3, -5, 3), population: 5800 }), "alpine", "Zermatt");
+    assert.equal(b({ elevation: 1612, relief: 749, sea: 0, climate: climate(432, 10, 23.9, -1, 6), population: 715522 }), "city", "Denver");
+    assert.equal(b({ elevation: 1667, relief: 707, sea: 0, climate: climate(696, 18.9, 20.7, 17, 12), population: 2750547 }), "city", "Nairobi");
+    assert.equal(b({ elevation: 3767, relief: 2173, sea: 0, climate: climate(770, 9.1, 10.7, 7, 3) }), "alpine", "La Paz");
+    // The cold north beats the sea; deserts beat the sea; the sea beats a skyline.
+    assert.equal(b({ elevation: 29, relief: 506, sea: 9, climate: climate(1588, 4.9, 11.3, -0.6, 2) }), "tundra", "Reykjavik");
+    assert.equal(b({ elevation: 7, relief: 7, sea: 9, climate: climate(295, -8.9, 5.5, -25.6, 0) }), "tundra", "Utqiagvik");
+    assert.equal(b({ elevation: 97, relief: 179, sea: 0, climate: climate(253, -7.2, 21.1, -39, 3) }), "taiga", "Yakutsk");
+    assert.equal(b({ elevation: 92, relief: 125, sea: 0, climate: climate(704, 2.8, 17.3, -9.3, 3) }), "taiga", "Rovaniemi");
+    assert.equal(b({ elevation: 6, relief: 108, sea: 3, climate: climate(97, 28.2, 35.3, 19, 12), population: 3000000 }), "desert", "Dubai");
+    assert.equal(b({ elevation: 9, relief: 61, sea: 5, climate: climate(2422, 27, 29.8, 24, 12, 0.95), population: 12691836 }), "coastal", "Mumbai");
+    // Hot semi-arid counts as desert; a monsoon city does not.
+    assert.equal(b({ elevation: 335, relief: 165, sea: 0, climate: climate(346, 23.9, 35.9, 13, 12) }), "desert", "Phoenix");
+    assert.equal(b({ elevation: 562, relief: 451, sea: 0, climate: climate(1087, 25.2, 29.9, 21, 12, 0.93), population: 3124458 }), "city", "Pune");
+    // Tropics: wet all year is rainforest, a long dry season is savanna.
+    assert.equal(b({ elevation: 71, relief: 233, sea: 0, climate: climate(4319, 25.9, 26.5, 25.4, 12, 0.5, { driestMonth: 179 }) }), "rainforest", "Borneo");
+    assert.equal(b({ elevation: 32, relief: 54, sea: 0, climate: climate(1819, 27.4, 29.2, 26.4, 12, 0.5, { driestMonth: 45 }) }), "rainforest", "Manaus (Am)");
+    assert.equal(b({ elevation: 1489, relief: 311, sea: 0, climate: climate(680, 22.1, 23.7, 21.3, 12, 0.5, { driestMonth: 5 }) }), "savanna", "Serengeti");
+    assert.equal(b({ elevation: 562, relief: 451, sea: 0, climate: climate(1087, 25.2, 29.9, 22.3, 12, 0.93, { driestMonth: 1 }) }), "savanna", "Pune countryside");
+    // Steppe and Mediterranean.
+    assert.equal(b({ elevation: 1560, relief: 537, sea: 0, climate: climate(374, 2.1, 18.2, -15, 5, 0.8, { winterWettest: 15 }) }), "steppe", "Mongolia");
+    assert.equal(b({ elevation: 760, relief: 117, sea: 0, climate: climate(557, 14.1, 26.8, -0.4, 7, 0.75, { summerDriest: 32, winterWettest: 46 }) }), "steppe", "Dodge City");
+    assert.equal(b({ elevation: 344, relief: 430, sea: 0, climate: climate(862, 14.3, 25.1, 5.4, 7, 0.3, { summerDriest: 24, winterWettest: 97 }) }), "mediterranean", "Siena");
+    assert.equal(b({ elevation: 667, relief: 338, sea: 0, climate: climate(553, 15.6, 27.7, 5.2, 7, 0.25, { summerDriest: 2, winterWettest: 101 }) }), "mediterranean", "Madrid");
+    // Palms on tropical coasts only.
+    assert.equal(S.classifyBiome({ elevation: 9, sea: 5, climate: climate(2422, 27, 29.8, 24, 12) }).tropical, true);
+    assert.equal(S.classifyBiome({ elevation: 64, sea: 5, climate: climate(674, 17.1, 22.7, 11, 12) }).tropical, false);
+    assert.equal(b({ elevation: 286, relief: 98, sea: 0, climate: climate(889, 10.8, 23.9, -6, 7), population: 66258 }), "meadow", "Ames");
+    // Missing parts still give an answer.
+    assert.equal(b({ elevation: 20, relief: 0, sea: 0, climate: null, population: 0 }), "meadow");
+    assert.match(S.classifyBiome({ elevation: 9, sea: 5 }).why, /sea/);
+});
+
+test("terrainPoints and terrainFacts find the sea and the relief", () => {
+    const pts = S.terrainPoints(19.07, 72.88);
+    assert.equal(pts.lats.length, 29);
+    assert.equal(pts.near.length, 16);
+    assert.equal(pts.far.length, 12);
+    assert.ok(Math.abs(pts.lats[pts.near[0]] - 19.07 - 4 / 111.32) < 1e-3, "first near point is 4 km north");
+    const elev = pts.lats.map((_, i) => (i === 0 ? 9 : pts.near.includes(i) && i % 3 === 0 ? 0 : 40 + i));
+    const f = S.terrainFacts(elev, pts);
+    assert.equal(f.elevation, 9);
+    assert.ok(f.sea >= 2);
+    assert.equal(f.relief, Math.max(...pts.far.map((i) => 40 + i)) - 9);
+});
+
+test("climateFromDaily averages months over any number of years", () => {
+    const time = [];
+    const temperature_2m_mean = [];
+    const precipitation_sum = [];
+    for (const y of [2024, 2025]) {
+        for (let m = 1; m <= 12; m++) {
+            for (let d = 1; d <= 28; d++) {
+                time.push(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`);
+                temperature_2m_mean.push(m <= 6 ? 20 : 0); // warm first half
+                precipitation_sum.push(m <= 6 ? 1 : 0); // rain only in the first half
+            }
+        }
+    }
+    const c = S.climateFromDaily({ time, temperature_2m_mean, precipitation_sum }, 45);
+    assert.equal(c.warmMonth, 20);
+    assert.equal(c.coldMonth, 0);
+    assert.equal(c.monthsAbove10, 6);
+    assert.ok(Math.abs(c.annualP - 6 * 30.44) < 1, "one year of rain, not two");
+    assert.ok(Math.abs(c.summerShare - 3 / 6) < 1e-9, "Apr-Jun of Jan-Jun");
+    assert.equal(c.driestMonth, 0);
+    assert.equal(c.summerDriest, 0, "Jul-Sep are dry");
+    assert.ok(Math.abs(c.winterWettest - 30.44) < 0.01, "Jan-Mar get rain");
+    assert.equal(S.climateFromDaily({ time: ["2025-01-01"], temperature_2m_mean: [1], precipitation_sum: [0] }, 0), null);
 });
 
 test("formatWind converts km/h, mph, and m/s", () => {
