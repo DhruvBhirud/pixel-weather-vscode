@@ -95,3 +95,103 @@ test("HP and attack speed come from stats", () => {
     assert.ok(B.cooldown({ spd: 999 }) >= 1.1);
     assert.ok(B.cooldown({ spd: 1 }) <= 3);
 });
+
+test("critical hits deal 1.5x; dodges favour the faster fighter; big moves wind up longer", () => {
+    const att = B.fighterFor({ types: ["water"], stats: { hp: 60, atk: 80, def: 60, spd: 60 } });
+    const def = B.fighterFor({ types: ["normal"], stats: { hp: 60, atk: 60, def: 60, spd: 60 } });
+    const move = B.TYPE_MOVES.water[0];
+    // rnd order: miss check, damage roll, crit check.
+    const seq = (...v) => { let i = 0; return () => v[i++ % v.length]; };
+    const plain = B.damage(att, def, move, calm, seq(0.99, 0.99, 0.99));
+    const crit = B.damage(att, def, move, calm, seq(0.99, 0.99, 0));
+    assert.equal(plain.crit, false);
+    assert.equal(crit.crit, true);
+    assert.ok(Math.abs(crit.dmg / plain.dmg - 1.5) < 0.05);
+    const slow = B.fighterFor({ types: ["normal"], stats: { hp: 60, atk: 60, def: 60, spd: 20 } });
+    const fast = B.fighterFor({ types: ["normal"], stats: { hp: 60, atk: 60, def: 60, spd: 140 } });
+    assert.ok(B.dodgeChance(slow, fast) > B.dodgeChance(fast, slow));
+    assert.ok(B.dodgeChance(slow, fast) <= 0.18 && B.dodgeChance(fast, slow) >= 0.02);
+    assert.ok(B.windUp({ power: 110 }) > B.windUp({ power: 40 }));
+    assert.ok(B.windUp({ power: 40, super: true }) > B.windUp({ power: 110 }));
+});
+
+/** A headless fight: pets on a flat line, no DOM. */
+function arena(respawn) {
+    const pets = [
+        { m: { name: "Claude", mascot: "claude" }, x: 30, dir: 1, lift: 0 },
+        { m: { name: "pikachu", types: ["electric"], stats: { hp: 35, atk: 55, def: 45, spd: 90 } }, x: 70, dir: -1, lift: 0 },
+    ];
+    const said = [];
+    const eng = B.createEngine({
+        size: () => ({ W: 100, H: 40, PS: 3 }),
+        center: (p) => ({ x: p.x, y: 30 }),
+        top: () => 24,
+        groundAt: () => 36,
+        jump: () => {},
+        say: (p, t) => said.push(t),
+        name: (p) => p.m.name,
+    });
+    if (respawn != null) eng.configure({ respawn });
+    return { eng, pets, said };
+}
+
+const run = (a, secs, step = 0.05) => { for (let t = 0; t < secs; t += step) a.eng.tick(step, a.pets, calm); };
+
+test("a round plays intro, fight, slow-motion finish, victory, then a respawn countdown", () => {
+    const a = arena(20);
+    a.eng.tick(0.01, a.pets, calm);
+    assert.equal(a.eng.phase(), "intro");
+    assert.equal(a.eng.hud().banner, "ROUND 1");
+    run(a, 1.6);
+    assert.equal(a.eng.hud().banner, "FIGHT!");
+    run(a, 1);
+    assert.equal(a.eng.phase(), "fight");
+    // Fight until someone is knocked out (bounded so a bug cannot hang the test).
+    const seen = new Set();
+    for (let i = 0; i < 4000 && !["victory", "respawn"].includes(a.eng.phase()); i++) {
+        a.eng.tick(0.05, a.pets, calm);
+        seen.add(a.eng.phase());
+        if (a.eng.phase() === "finish") assert.ok(a.eng.speed() < 1, "slow motion or freeze in the finish");
+    }
+    assert.ok(seen.has("finish"), "went through the finishing blow");
+    assert.equal(a.eng.phase(), "victory");
+    assert.match(a.eng.hud().banner, /wins!$/);
+    assert.equal(a.pets.filter((p) => p.bt.ko).length, 1);
+    run(a, B.TIMING.victory + 0.1);
+    assert.equal(a.eng.phase(), "respawn");
+    assert.ok(a.eng.hud().countdown >= 19 && a.eng.hud().countdown <= 20);
+    run(a, 5);
+    assert.equal(a.eng.phase(), "respawn", "still waiting after 5 of 20 s");
+    assert.ok(a.pets.some((p) => p.bt.ko), "the loser stays down while waiting");
+});
+
+test("skip starts the next round at once, everyone back at full HP", () => {
+    const a = arena(600);
+    run(a, 3);
+    for (let i = 0; i < 4000 && a.eng.phase() !== "respawn"; i++) a.eng.tick(0.05, a.pets, calm);
+    assert.equal(a.eng.phase(), "respawn");
+    a.eng.skip();
+    a.eng.tick(0.05, a.pets, calm);
+    assert.equal(a.eng.phase(), "intro");
+    assert.equal(a.eng.round(), 2);
+    assert.equal(a.eng.hud().banner, "ROUND 2");
+    for (const p of a.pets) {
+        assert.equal(p.bt.ko, false);
+        assert.equal(p.bt.hp, p.bt.max);
+    }
+    // Skip does nothing mid-fight.
+    run(a, 3);
+    assert.equal(a.eng.phase(), "fight");
+    a.eng.skip();
+    a.eng.tick(0.05, a.pets, calm);
+    assert.equal(a.eng.phase(), "fight");
+});
+
+test("fewer than two pets ends the fight and clears it", () => {
+    const a = arena();
+    run(a, 3);
+    assert.ok(a.pets[0].bt);
+    assert.equal(a.eng.tick(0.05, [a.pets[0]], calm), false);
+    assert.equal(a.pets[0].bt, null);
+    assert.equal(a.eng.phase(), "intro");
+});

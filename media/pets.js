@@ -25,20 +25,26 @@
     const cap = (s) => s.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
 
     let pets = [];
-    let cfg = { enabled: false, list: [], altColors: false, size: 1, fight: false };
+    let cfg = { enabled: false, list: [], altColors: false, size: 1, fight: false, respawn: 15 };
     let cfgKey = "";
     let lastH = 0;
     let engine = null; // the fight engine, made on first use
     let fx = null; // canvas for projectiles and hit effects
     let fxCtx = null;
     let fighting = false;
+    let hud = null; // fight overlay: letterbox, banner, flash, countdown with a skip button
+    const floatEls = new Map(); // engine float id -> element
 
     function scene() {
         return window.PW_SCENE;
     }
 
     function configure(c) {
-        cfg = { enabled: !!c.enabled, list: c.list || [], altColors: !!c.altColors, size: c.size || 1, fight: !!c.fight };
+        cfg = {
+            enabled: !!c.enabled, list: c.list || [], altColors: !!c.altColors, size: c.size || 1, fight: !!c.fight,
+            respawn: Number.isFinite(c.respawnSeconds) ? c.respawnSeconds : 15,
+        };
+        if (engine) engine.configure({ respawn: cfg.respawn });
         if (!cfg.fight) stopFight();
         const key = JSON.stringify([cfg.enabled, cfg.list.map((p) => p.localSrc || p.mascot || p.id), cfg.altColors, cfg.size]);
         if (key === cfgKey) return;
@@ -73,7 +79,12 @@
         bubble.className = "pet-bubble";
         const hp = document.createElement("div");
         hp.className = "pet-hp";
-        hp.appendChild(document.createElement("div"));
+        const lag = document.createElement("div");
+        lag.className = "pet-hp-lag";
+        hp.appendChild(lag);
+        const fillEl = document.createElement("div");
+        fillEl.className = "pet-hp-fill";
+        hp.appendChild(fillEl);
         const p = {
             m, el, bubble, hp, idx, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
             state: "idle", timer: rand(0.5, 2.5), lift: 0, vl: 0, nw: 0, nh: 0, w: 0, h: 0,
@@ -565,20 +576,122 @@
         for (const p of pets) p.bt = null;
         fighting = false;
         if (fxCtx) fxCtx.clearRect(0, 0, fx.width, fx.height);
-        layer.style.transform = "";
+        setShake("");
+        for (const el of floatEls.values()) el.remove();
+        floatEls.clear();
+        if (hud) hud.root.style.display = "none";
+    }
+
+    /** Camera shake moves the whole scene, not just the pets. */
+    function setShake(t) {
+        layer.style.transform = t;
+        const canvas = document.getElementById("scene");
+        if (canvas) canvas.style.transform = t;
+    }
+
+    /** The fight overlay, made on first use. Bars and flash sit under the pets. */
+    function ensureHud() {
+        if (hud) return hud;
+        const mk = (cls, parent) => {
+            const el = document.createElement("div");
+            el.className = cls;
+            (parent || layer).appendChild(el);
+            return el;
+        };
+        const root = document.createElement("div");
+        root.className = "fight-hud";
+        layer.prepend(root);
+        hud = {
+            root,
+            barTop: mk("fight-bar top", root),
+            barBottom: mk("fight-bar bottom", root),
+            flash: mk("fight-flash", root),
+            banner: mk("fight-banner", root),
+            wait: mk("fight-wait", root),
+        };
+        hud.bannerText = mk("fight-banner-text", hud.banner);
+        hud.bannerSub = mk("fight-banner-sub", hud.banner);
+        hud.waitText = document.createElement("span");
+        hud.wait.appendChild(hud.waitText);
+        hud.skip = document.createElement("button");
+        hud.skip.className = "fight-skip";
+        hud.skip.type = "button";
+        hud.skip.textContent = "Skip ⏭";
+        hud.skip.title = "Start the next round now";
+        hud.skip.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (engine) engine.skip();
+        });
+        hud.skip.addEventListener("pointerdown", (e) => e.stopPropagation());
+        hud.wait.appendChild(hud.skip);
+        return hud;
+    }
+
+    function renderHud(H, PS) {
+        const h = ensureHud();
+        h.root.style.display = "block";
+        const st = engine.hud();
+        const bar = Math.round(Math.min(H * PS * 0.1, 22) * engine.letterbox());
+        h.barTop.style.height = bar + "px";
+        h.barBottom.style.height = bar + "px";
+        h.flash.style.opacity = String(Math.min(0.85, engine.flash()));
+        if (st.bannerT > 0 && st.banner) {
+            const age = st.bannerLife - st.bannerT;
+            // Punch in, hold, fade out.
+            const scale = age < 0.18 ? 1.6 - age * 3.3 : 1;
+            const op = Math.min(1, age * 8, st.bannerT * 3);
+            h.banner.className = `fight-banner ${st.kind}`;
+            h.bannerText.textContent = st.banner;
+            h.bannerSub.textContent = st.sub;
+            h.bannerSub.style.display = st.sub ? "block" : "none";
+            h.banner.style.opacity = String(op);
+            h.banner.style.transform = `translate(-50%, -50%) scale(${scale.toFixed(2)})`;
+        } else {
+            h.banner.style.opacity = "0";
+        }
+        if (engine.phase() === "respawn" && st.countdown != null) {
+            h.wait.style.display = "flex";
+            h.waitText.textContent = `Next round in ${st.countdown}s`;
+        } else {
+            h.wait.style.display = "none";
+        }
+    }
+
+    /** Damage numbers and words over the pets, following them as they move. */
+    function renderFloats(PS) {
+        const live = new Set();
+        for (const f of engine.floats()) {
+            live.add(f.id);
+            let el = floatEls.get(f.id);
+            if (!el) {
+                el = document.createElement("div");
+                el.className = f.big ? "pet-float big" : "pet-float";
+                el.textContent = f.text;
+                el.style.color = f.color;
+                layer.appendChild(el);
+                floatEls.set(f.id, el);
+            }
+            if (!f.p.w) continue;
+            const y = geom(f.p).headTop * PS - 10 - f.row * 9 - f.t * 14;
+            const pop = f.t < 0.12 ? 1.5 - f.t * 4 : 1;
+            el.style.opacity = String(Math.max(0, 1 - Math.max(0, f.t - 0.5) * 1.8));
+            el.style.transform = `translate(${Math.round(f.p.x * PS)}px, ${Math.round(y)}px) scale(${pop.toFixed(2)})`;
+        }
+        for (const [id, el] of floatEls) if (!live.has(id)) { el.remove(); floatEls.delete(id); }
     }
 
     function getEngine(S) {
         if (!engine) {
             engine = BATTLE.createEngine({
-                layer,
                 size: () => S.size(),
+                name: (p) => cap(p.m.name),
                 center: (p) => geom(p).center,
                 top: (p) => geom(p).headTop,
                 groundAt: (x) => S.groundAt(x),
                 jump,
                 say,
             });
+            engine.configure({ respawn: cfg.respawn });
         }
         return engine;
     }
@@ -586,6 +699,8 @@
     /** Fight-mode step: physics and dressing as usual, then the battle decides the moves. */
     function fightTick(dt, alive, env, S) {
         const { W } = S.size();
+        const eng = getEngine(S);
+        const fdt = dt * eng.speed(); // fight time: frozen on a hit, slow in the finish
         for (const p of alive) {
             p.sayT = Math.max(0, p.sayT - dt);
             p.goal = null;
@@ -597,19 +712,19 @@
             }
             if (p.held) continue;
             if (p.lift > 0 || p.vl > 0) {
-                p.vl -= 420 * dt;
-                p.lift = Math.max(0, p.lift + p.vl * dt);
+                p.vl -= 420 * fdt;
+                p.lift = Math.max(0, p.lift + p.vl * fdt);
                 if (p.lift === 0) p.vl = 0;
             }
         }
-        getEngine(S).tick(dt, alive, env);
+        eng.tick(dt, alive, env);
         // Knockback must not push anyone off screen: keep the whole sprite in view.
         const { PS } = S.size();
         const right = env.shoreX != null ? env.shoreX : W - 3;
         for (const p of alive) {
             const half = Math.min(W / 4, p.w / PS / 2 + 1);
             p.x = clamp(p.x, half, Math.max(half, (p.float ? W : right + half) - half));
-            animate(p, dt);
+            if (!(p.bt && p.bt.ko)) animate(p, fdt);
         }
     }
 
@@ -802,8 +917,12 @@
         if (fighting || fx) ensureFx(W, H, PS);
         if (fighting && engine) {
             engine.draw(fxCtx);
-            const sh = engine.shake();
-            layer.style.transform = sh > 0 ? `translate(${Math.round((Math.random() - 0.5) * 4)}px, ${Math.round((Math.random() - 0.5) * 3)}px)` : "";
+            const sh = Math.min(1, engine.shake());
+            setShake(sh > 0 ? `translate(${Math.round((Math.random() - 0.5) * 10 * sh)}px, ${Math.round((Math.random() - 0.5) * 7 * sh)}px)` : "");
+            renderHud(H, PS);
+            renderFloats(PS);
+        } else if (hud && hud.root.style.display !== "none") {
+            hud.root.style.display = "none";
         }
         for (const p of pets) {
             if (p.dead || !p.w) continue;
@@ -817,7 +936,10 @@
             const flip = p.dir > 0;
             // Front sprites face left, so flip them when walking right. Knocked out: on its side.
             const ko = !!(p.bt && p.bt.ko);
-            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${flip ? -1 : 1})${ko ? " rotate(90deg)" : ""}`;
+            const spin = ko ? Math.min(90, p.bt.koT * 360) : 0; // topples over as it flies back
+            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${flip ? -1 : 1})${spin ? ` rotate(${spin.toFixed(0)}deg)` : ""}`;
+            p.el.classList.toggle("revive", !!(p.bt && p.bt.revive > 0));
+            p.el.classList.toggle("winner", !!(p.bt && p.bt.win));
             p.el.classList.toggle("sleeping", p.state === "sleep");
             p.el.classList.toggle("ko", ko);
             p.el.classList.toggle("hit", !!(p.bt && p.bt.flash > 0));
@@ -847,8 +969,9 @@
         p.hp.style.display = "block";
         p.hp.style.width = w + "px";
         p.hp.style.transform = `translate(${Math.round(p.x * PS - w / 2)}px, ${Math.round(top + b.y0 * k - 26)}px)`;
-        const fill = p.hp.firstChild;
+        const fill = p.hp.lastChild;
         fill.style.width = `${Math.round(f * 100)}%`;
+        p.hp.firstChild.style.width = `${Math.round((p.bt.lag / p.bt.max) * 100)}%`;
         fill.style.background = f > 0.5 ? "#4ADE80" : f > 0.2 ? "#FACC15" : "#EF4444";
         p.hp.title = `${cap(p.m.name)}: ${p.bt.hp}/${p.bt.max} HP`;
     }

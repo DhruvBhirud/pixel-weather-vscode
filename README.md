@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.2-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.3-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -193,8 +193,16 @@ they battle:
 - **The weather joins in**: rain powers up water moves and weakens fire, strong sun does the
   opposite, thunder boosts electric, snow boosts ice, night boosts ghost and dark, strong
   wind boosts flying, and fog makes attacks miss.
-- A pet at 0 HP is knocked out (`x_x`). The last one standing wins (`🏆`); after a short
-  break everyone gets back up for the next round. Drag a pet out of the fight to save it.
+- **Hits land with weight**: a short freeze frame on impact, knockback, camera shake, a
+  pale bar showing the damage just taken, critical hits (1 in 16, 1.5x), and dodges that
+  favour the faster pet. Big moves wind up first, and a pet low on HP can unleash one
+  **super move** per round.
+- **Rounds play out like a film**: letterbox bars and "ROUND 1", "FIGHT!"; the finishing blow
+  flashes the screen, shows "K.O.!" and plays in slow motion; the winner celebrates under
+  confetti. Knocked-out pets stay down until the next round.
+- **Respawn countdown**: after each round a "Next round in 15s" bar appears with a **Skip**
+  button. Change the wait with `pixelWeather.pets.respawnSeconds` (0 to 600).
+- Drag a pet out of the fight to save it.
 
 ### AI mascots
 
@@ -245,6 +253,7 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 | `pixelWeather.forceTime` | `auto` | Pin a specific time of day |
 | `pixelWeather.pets.enabled` | `false` | Show anime pets in the scene |
 | `pixelWeather.pets.fight` | `false` | Fight mode: pets battle with HP bars, moves and weapons |
+| `pixelWeather.pets.respawnSeconds` | `15` | Fight mode: wait before the next round (a Skip button starts it at once) |
 | `pixelWeather.pets.names` | `["25"]` | Up to 6 pet names or numbers |
 | `pixelWeather.pets.altColors` | `false` | Use alternate color variants |
 | `pixelWeather.pets.size` | `1` | Sprite scale (0.5–3) |

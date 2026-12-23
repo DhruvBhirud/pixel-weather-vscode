@@ -534,6 +534,7 @@ class WeatherProvider {
             altColors: cfg.get("pets.altColors", false),
             size: cfg.get("pets.size", 1),
             fight: cfg.get("pets.fight", false),
+            respawnSeconds: cfg.get("pets.respawnSeconds", 15),
         };
     }
 

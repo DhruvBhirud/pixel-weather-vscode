@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.3
+
+- Fight mode is now cinematic. Each round has an intro with letterbox bars ("ROUND 1",
+  "FIGHT!"), and the finishing blow flashes the screen, shows "K.O.!" and plays in slow
+  motion before the winner celebrates under confetti.
+- Hits have more weight: freeze frames on impact, sliding knockback, stronger camera shake
+  across the whole scene, critical hits, dodges for faster pets, wind-ups before big moves,
+  one super move per round for a pet low on HP, and an HP bar that shows the damage just taken.
+- Knocked-out pets now stay down between rounds. A countdown with a **Skip** button shows
+  how long until the next round; set the wait with `pixelWeather.pets.respawnSeconds`
+  (default 15 seconds).
+
 ## 1.5.2
 
 - The `auto` biome is now measured from the real location instead of guessed from

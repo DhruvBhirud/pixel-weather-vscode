@@ -1,8 +1,8 @@
 // Pixel Weather — pet fight mode.
 // With two or more pets and fight mode on, the pets battle: each has HP, attacks the
-// nearest rival on a cooldown set by its speed, and is knocked out at 0 HP. The last
-// one standing wins, celebrates, and after a short break everyone gets back up for the
-// next round. Character pets fight with moves from their types and their base stats;
+// nearest rival on a cooldown set by its speed, and is knocked out at 0 HP. Rounds are
+// staged like a film (see the engine): an intro, the fight, a slow-motion finishing
+// blow, the winner's celebration, then a countdown to the next round that can be skipped. Character pets fight with moves from their types and their base stats;
 // the AI mascots fight with weapons. The weather joins in: rain powers up water moves
 // and dampens fire, sun does the opposite, snow sharpens ice, fog makes attacks miss.
 // The rules (moves, matchups, damage) are pure and shared with the node tests; the
@@ -262,48 +262,120 @@
 
     /**
      * One hit. `att`/`def` are fighters (fighterFor); `rnd` returns [0, 1).
-     * Returns { miss, dmg, eff, boost }.
+     * Returns { miss, dmg, eff, boost, crit }; a critical hit (1 in 16) deals 1.5x.
      */
     function damage(att, def, move, env, rnd = Math.random) {
-        if (rnd() < missChance(env)) return { miss: true, dmg: 0, eff: 1, boost: 1 };
+        if (rnd() < missChance(env)) return { miss: true, dmg: 0, eff: 1, boost: 1, crit: false };
         const eff = effectiveness(move.type, def.types);
         const boost = weatherBoost(move.type, env);
         const stab = att.types.includes(move.type) ? 1.25 : 1;
         const base = (22 * move.power * att.stats.atk) / def.stats.def / 50 + 2;
-        const dmg = Math.max(1, Math.round(base * eff * boost * stab * (0.85 + rnd() * 0.15)));
-        return { miss: false, dmg, eff, boost };
+        const roll = 0.85 + rnd() * 0.15;
+        const crit = rnd() < CRIT_CHANCE;
+        const dmg = Math.max(1, Math.round(base * eff * boost * stab * roll * (crit ? 1.5 : 1)));
+        return { miss: false, dmg, eff, boost, crit };
     }
 
-    // ---------- engine (webview only) ----------
+    // ---------- engine ----------
+    // The engine is a small film director. Each round runs:
+    //   intro (letterbox, "ROUND n", "FIGHT!") -> fight -> finish (slow motion after the
+    //   last knockout) -> victory (the winner celebrates) -> respawn (a countdown the user
+    //   can skip) -> intro of the next round.
+    // Hits freeze the action for a few frames (hit-stop), knock the target back, and
+    // shake the camera; big moves wind up first, and a fighter low on HP can let loose
+    // one super move per round. It keeps no DOM of its own: the webview draws its state
+    // (hud(), floats()), so the round logic runs in the node tests too.
+
+    /** Seconds each phase lasts (respawn is the default; the user can change it). */
+    const TIMING = { intro: 2.4, finish: 1.8, victory: 3.2, respawn: 15 };
+    const SLOW_MOTION = 0.3; // game speed during the finishing blow
+    const SUPER_AT = 0.35; // HP fraction that unlocks the super move
+    const CRIT_CHANCE = 1 / 16;
+
+    /** A faster fighter sometimes sidesteps a slower one's attack. */
+    function dodgeChance(att, def) {
+        return clamp(0.04 + (def.stats.spd - att.stats.spd) / 400, 0.02, 0.18);
+    }
+
+    /** Wind-up before an attack: big moves take longer to charge, a super longest. */
+    function windUp(move) {
+        if (move.super) return 0.8;
+        return move.power >= 90 ? 0.45 : 0.22;
+    }
 
     /**
-     * api: { layer, size() -> {W, H, PS}, center(p) -> {x, y} in art px, top(p) -> art y
-     * of the head, groundAt(x) -> art y, jump(p, power), say(p, text, secs) }.
+     * api: { size() -> {W, H, PS}, center(p) -> {x, y} in art px, top(p) -> art y of the
+     * head, groundAt(x) -> art y, jump(p, power), say(p, text, secs), name(p) }.
      */
     function createEngine(api) {
         let projectiles = [];
         let effects = [];
         let floats = [];
         let pending = [];
-        let phase = "fight";
-        let phaseT = 0;
+        let phase = "intro";
+        let phaseT = TIMING.intro;
+        let round = 1;
+        let respawnDelay = TIMING.respawn;
+        let winner = null;
         let shake = 0;
+        let hitStop = 0;
+        let timeScale = 1;
+        let flash = 0;
+        let letterbox = 0;
+        let letterTarget = 1;
+        let floatId = 0;
+        let fightShown = false;
+        const hud = { banner: "", sub: "", kind: "", bannerT: 0, bannerLife: 1, countdown: null };
         const rand = (a, b) => a + Math.random() * (b - a);
+        const name = (p) => (api.name ? api.name(p) : (p.m && p.m.name) || "?");
 
         function setup(p) {
             const f = fighterFor(p.m);
             const max = maxHp(f.stats);
-            p.bt = { ...f, hp: max, max, cd: rand(0.6, 1.6), ko: false, swing: 0, flash: 0, next: null };
+            p.bt = { ...f, hp: max, max, lag: max, cd: rand(0.6, 1.6), ko: false, koT: 0, swing: 0, flash: 0,
+                next: null, charging: 0, kb: 0, superUsed: false, revive: 0, win: false };
+        }
+
+        function banner(text, kind, secs, sub) {
+            hud.banner = text;
+            hud.kind = kind;
+            hud.sub = sub || "";
+            hud.bannerT = secs;
+            hud.bannerLife = secs;
+        }
+
+        function startIntro() {
+            phase = "intro";
+            phaseT = TIMING.intro;
+            fightShown = false;
+            letterTarget = 1;
+            hud.countdown = null;
+            banner(`ROUND ${round}`, "round", 1.3);
         }
 
         function reset(list) {
             projectiles = [];
             effects = [];
             pending = [];
-            for (const f of floats) f.el.remove();
             floats = [];
-            phase = "fight";
+            round = 1;
+            winner = null;
+            shake = hitStop = flash = letterbox = 0;
+            timeScale = 1;
+            hud.banner = "";
+            hud.bannerT = 0;
+            hud.countdown = null;
+            startIntro();
             for (const p of list || []) p.bt = null;
+        }
+
+        function configure(o) {
+            if (o && Number.isFinite(o.respawn)) respawnDelay = clamp(o.respawn, 0, 600);
+        }
+
+        /** Skip the wait between rounds (the countdown's button). */
+        function skip() {
+            if (phase === "respawn" || phase === "victory") phaseT = 0;
         }
 
         function pickMove(p) {
@@ -311,69 +383,119 @@
             return ms[Math.floor(Math.random() * ms.length)];
         }
 
-        /** A number or word that rises from a pet's head; it follows the pet as it moves. */
-        function float(p, text, color) {
-            const el = document.createElement("div");
-            el.className = "pet-float";
-            el.textContent = text;
-            el.style.color = color;
-            api.layer.appendChild(el);
+        /** A number or word that rises from a pet's head; the webview follows the pet with it. */
+        function float(p, text, color, big) {
             const row = floats.filter((f) => f.p === p).length % 3; // stack, don't overlap
-            floats.push({ el, p, row, t: 0 });
+            floats.push({ id: ++floatId, p, text, color, row, t: 0, big: !!big });
         }
 
-        function hit(att, tgt, move, env) {
-            if (!tgt.bt || tgt.bt.ko) return;
-            const r = damage(att.bt, tgt.bt, move, env);
+        function hit(att, tgt, move, env, list) {
+            if (!tgt.bt || tgt.bt.ko || phase !== "fight") return;
             const c = api.center(tgt);
+            const dir = Math.sign(tgt.x - att.x) || att.dir || 1;
+            if (Math.random() < dodgeChance(att.bt, tgt.bt)) {
+                api.jump(tgt, 90);
+                tgt.bt.kb = dir * 45;
+                float(tgt, "Dodge!", "#9BD7FF");
+                return;
+            }
+            const r = damage(att.bt, tgt.bt, move, env);
             if (r.miss) {
                 float(tgt, "Miss", "#DDDDDD");
                 return;
             }
             tgt.bt.hp = Math.max(0, tgt.bt.hp - r.dmg);
             tgt.bt.flash = 0.25;
-            tgt.x += Math.sign(tgt.x - att.x || 1) * 3;
-            float(tgt, `-${r.dmg}`, "#FF5A5A");
+            const heavy = r.dmg >= tgt.bt.max * 0.15 || r.crit || move.super;
+            tgt.bt.kb = dir * clamp(40 + r.dmg * 2, 40, heavy ? 170 : 110);
+            if (heavy) api.jump(tgt, 60 + Math.min(90, r.dmg * 2));
+            float(tgt, `-${r.dmg}`, r.crit ? "#FFB020" : "#FF5A5A", r.crit || move.super);
+            if (r.crit) float(tgt, "Critical!", "#FFB020");
             if (r.eff > 1) float(tgt, "Super effective!", "#FFD84A");
             else if (r.eff < 1) float(tgt, "Not very effective", "#B0B0B0");
             effects.push({ kind: "burst", x: c.x, y: c.y, color: move.color || "#FFFFFF", t: 0, life: 0.3 });
-            if (tgt.bt.hp <= 0) {
-                tgt.bt.ko = true;
-                api.say(tgt, "x_x", 3);
+            effects.push({ kind: "ring", x: c.x, y: c.y, color: "#FFFFFF", t: 0, life: heavy ? 0.35 : 0.2, r: heavy ? 8 : 5 });
+            hitStop = Math.max(hitStop, 0.05 + (r.eff > 1 ? 0.04 : 0) + (r.crit ? 0.07 : 0) + (move.super ? 0.1 : 0));
+            shake = Math.max(shake, heavy ? 0.3 : 0.12);
+            if (tgt.bt.hp > 0) return;
+            // Knocked out: it flies back, spins down, and stays down until the next round.
+            tgt.bt.ko = true;
+            tgt.bt.koT = 0;
+            tgt.bt.kb = dir * 190;
+            api.jump(tgt, 170);
+            api.say(tgt, "x_x", 4);
+            const standing = list.filter((p) => p.bt && !p.bt.ko);
+            if (standing.length <= 1) {
+                // The finishing blow: freeze, flash, then play it out in slow motion.
+                winner = standing[0] || null;
+                phase = "finish";
+                phaseT = TIMING.finish;
+                timeScale = SLOW_MOTION;
+                hitStop = 0.35;
+                flash = 1;
+                shake = 0.7;
+                letterTarget = 1;
+                banner("K.O.!", "ko", TIMING.finish + 0.4);
+            } else {
+                hitStop = Math.max(hitStop, 0.2);
+                banner(`${name(tgt)} is down!`, "down", 1.4);
             }
         }
 
-        function attack(p, tgt, move, env) {
+        /** Start an attack: wind up (and maybe call a super), then release it. */
+        function attack(p, tgt, move, list) {
+            let m = move;
+            if (!p.bt.superUsed && p.bt.hp <= p.bt.max * SUPER_AT && Math.random() < 0.6) {
+                p.bt.superUsed = true;
+                m = { ...move, power: Math.round(move.power * 1.6), super: true };
+                banner(`★ ${move.name} ★`, "super", 1.5, name(p));
+                letterTarget = 1;
+                pending.push({ t: 1.6, run: () => { if (phase === "fight") letterTarget = 0; } });
+            }
+            const w = windUp(m);
+            p.bt.charging = w;
+            api.say(p, `${m.super ? "★ " : ""}${m.name}!`, w + 0.9);
+            effects.push({ kind: "charge", owner: p, color: m.color || "#FFFFFF", t: 0, life: w, big: !!m.super });
+            pending.push({ t: w, run: () => release(p, tgt, m, list) });
+        }
+
+        function release(p, tgt, move, list) {
+            if (phase !== "fight" || !p.bt || p.bt.ko || !tgt.bt || tgt.bt.ko) return;
+            const env = list.env;
             const from = api.center(p);
             const to = api.center(tgt);
-            api.say(p, `${move.name}!`, 1.2);
             p.bt.swing = 0.35;
+            if (move.super) { flash = Math.max(flash, 0.5); shake = Math.max(shake, 0.25); }
             if (move.melee) {
+                // Dash in, then strike.
                 api.jump(p, 60);
-                p.x += p.dir * 3;
+                p.bt.kb = p.dir * 140;
                 pending.push({ t: 0.15, run: () => {
-                    effects.push({ kind: move.fx, x: to.x, y: to.y, color: move.color || "#FFFFFF", t: 0, life: 0.25, dir: p.dir });
-                    if (move.fx === "smash") shake = 0.25;
-                    hit(p, tgt, move, env);
+                    if (!tgt.bt) return;
+                    const at = api.center(tgt);
+                    effects.push({ kind: move.fx, x: at.x, y: at.y, color: move.color || "#FFFFFF", t: 0, life: 0.25, dir: p.dir });
+                    if (move.fx === "smash") shake = Math.max(shake, 0.35);
+                    hit(p, tgt, move, env, list);
                 } });
                 return;
             }
             if (move.fx === "beam" || move.fx === "bolt") {
                 const pts = move.fx === "bolt" ? zigzag(from, to) : null;
                 effects.push({ kind: move.fx, x: from.x, y: from.y, tx: to.x, ty: to.y, pts, color: move.color, t: 0, life: 0.28, twin: move.twin });
-                hit(p, tgt, move, env);
+                hit(p, tgt, move, env, list);
                 return;
             }
             if (move.fx === "quake") {
-                shake = 0.4;
-                projectiles.push({ kind: "quake", x: from.x, y: api.groundAt(from.x), owner: p, target: tgt, move, env, speed: 70, t: 0 });
+                shake = Math.max(shake, 0.4);
+                projectiles.push({ kind: "quake", x: from.x, y: api.groundAt(from.x), owner: p, target: tgt, move, env, list, speed: 70, t: 0, first: true, trail: [] });
                 return;
             }
             const shots = move.fx === "bullet" ? 3 : 1;
             for (let i = 0; i < shots; i++) {
                 pending.push({ t: i * 0.12, run: () => {
+                    if (!p.bt || p.bt.ko) return;
                     const f = api.center(p);
-                    const proj = { kind: move.fx, x: f.x + p.dir * 3, y: f.y, owner: p, target: tgt, move, env, t: 0, color: move.color || "#FFFFFF",
+                    const proj = { kind: move.fx, x: f.x + p.dir * 3, y: f.y, owner: p, target: tgt, move, env, list, t: 0, color: move.color || "#FFFFFF",
                         speed: move.fx === "bullet" ? 150 : move.fx === "arrow" ? 120 : 85, first: i === 0, trail: [] };
                     if (move.fx === "arc") {
                         const dx = api.center(tgt).x - proj.x;
@@ -426,7 +548,7 @@
                 }
                 if (done) {
                     // A burst of bullets deals one hit (the first); a returning boomerang none.
-                    if (pr.first && pr.kind !== "boomerangBack") hit(pr.owner, tgt, pr.move, pr.env);
+                    if (pr.first && pr.kind !== "boomerangBack") hit(pr.owner, tgt, pr.move, pr.env, pr.list);
                     if (pr.kind === "boomerang") {
                         // It comes back to the thrower.
                         keep.push({ ...pr, kind: "boomerangBack", target: pr.owner, t: 0, trail: [] });
@@ -438,68 +560,174 @@
             projectiles = keep;
         }
 
-        /** One step of the fight. Returns false when there is no fight (fewer than 2 pets). */
+        function revive(list) {
+            for (const p of list) {
+                const b = p.bt;
+                b.hp = b.max;
+                b.lag = b.max;
+                b.ko = false;
+                b.koT = 0;
+                b.win = false;
+                b.superUsed = false;
+                b.charging = 0;
+                b.kb = 0;
+                b.next = null;
+                b.cd = rand(0.8, 1.8);
+                b.revive = 0.9;
+                const c = api.center(p);
+                effects.push({ kind: "revive", x: c.x, y: c.y, color: "#FFF6A0", t: 0, life: 0.9 });
+            }
+            winner = null;
+            round++;
+            startIntro();
+        }
+
+        /** Face the nearest standing rival. */
+        function faceNearest(p, standing) {
+            let tgt = null;
+            for (const o of standing) if (o !== p && (!tgt || Math.abs(o.x - p.x) < Math.abs(tgt.x - p.x))) tgt = o;
+            if (tgt) p.dir = tgt.x >= p.x ? 1 : -1;
+            return tgt;
+        }
+
+        /** One step of the fight (real seconds). Returns false when there is no fight. */
         function tick(dt, list, env) {
             if (list.length < 2) {
                 if (list.some((p) => p.bt)) reset(list);
                 return false;
             }
             for (const p of list) if (!p.bt) setup(p);
-            for (const pd of pending) pd.t -= dt;
+            list.env = env;
+            // Things that run in real time, even during a freeze frame.
+            hud.bannerT = Math.max(0, hud.bannerT - dt);
+            flash = Math.max(0, flash - dt * 2.5);
+            shake = Math.max(0, shake - dt);
+            letterbox += (letterTarget - letterbox) * Math.min(1, dt * 5);
+            for (const f of floats) f.t += dt;
+            floats = floats.filter((f) => f.t < 1.1);
+            for (const p of list) {
+                // The HP bar's pale "damage taken" part catches up after a moment.
+                if (p.bt.lag > p.bt.hp) p.bt.lag = Math.max(p.bt.hp, p.bt.lag - p.bt.max * dt * 0.6);
+                p.bt.revive = Math.max(0, p.bt.revive - dt);
+            }
+            if (hitStop > 0) {
+                hitStop -= dt;
+                return true;
+            }
+            const sdt = dt * timeScale;
+            for (const pd of pending) pd.t -= sdt;
             const due = pending.filter((pd) => pd.t <= 0);
             pending = pending.filter((pd) => pd.t > 0);
             for (const pd of due) pd.run();
-            updateProjectiles(dt);
-            for (const e of effects) e.t += dt;
+            updateProjectiles(sdt);
+            for (const e of effects) e.t += e.kind === "confetti" ? dt : sdt;
             effects = effects.filter((e) => e.t < e.life);
-            shake = Math.max(0, shake - dt);
-            for (const f of floats) { f.t += dt; }
-            for (const f of floats.filter((f) => f.t >= 1)) f.el.remove();
-            floats = floats.filter((f) => f.t < 1);
-
-            const standing = list.filter((p) => !p.bt.ko);
             for (const p of list) {
-                p.bt.swing = Math.max(0, p.bt.swing - dt);
-                p.bt.flash = Math.max(0, p.bt.flash - dt);
+                const b = p.bt;
+                b.swing = Math.max(0, b.swing - sdt);
+                b.flash = Math.max(0, b.flash - dt);
+                if (b.ko) b.koT += sdt;
+                if (b.kb) {
+                    p.x += b.kb * sdt;
+                    b.kb *= Math.exp(-7 * sdt);
+                    if (Math.abs(b.kb) < 2) b.kb = 0;
+                }
             }
-            if (phase === "victory") {
+            const standing = list.filter((p) => !p.bt.ko);
+
+            if (phase === "intro") {
                 phaseT -= dt;
+                for (const p of standing) { faceNearest(p, standing); if (!p.held) p.state = "idle"; }
+                if (!fightShown && phaseT <= 1) {
+                    fightShown = true;
+                    banner("FIGHT!", "fight", 1.1);
+                }
                 if (phaseT <= 0) {
-                    for (const p of list) { p.bt.hp = p.bt.max; p.bt.ko = false; p.bt.cd = rand(1, 2); }
                     phase = "fight";
+                    letterTarget = 0;
                 }
                 return true;
             }
+            if (phase === "finish") {
+                phaseT -= dt;
+                if (phaseT <= 0) {
+                    timeScale = 1;
+                    phase = "victory";
+                    phaseT = TIMING.victory;
+                    if (winner) {
+                        winner.bt.win = true;
+                        api.jump(winner, 160);
+                        api.say(winner, "🏆", 3);
+                        banner(`${name(winner)} wins!`, "win", TIMING.victory, `Round ${round}`);
+                        const c = api.center(winner);
+                        effects.push({ kind: "confetti", x: c.x, y: c.y - 6, t: 0, life: 2.6, parts: confetti() });
+                    } else {
+                        banner("Draw!", "win", TIMING.victory);
+                    }
+                }
+                return true;
+            }
+            if (phase === "victory") {
+                phaseT -= dt;
+                if (winner && !winner.held && winner.lift === 0 && Math.random() < dt * 1.2) api.jump(winner, 110);
+                if (phaseT <= 0) {
+                    letterTarget = 0;
+                    phase = "respawn";
+                    phaseT = respawnDelay;
+                }
+                return true;
+            }
+            if (phase === "respawn") {
+                phaseT -= dt;
+                hud.countdown = Math.max(0, Math.ceil(phaseT));
+                for (const p of standing) if (!p.held) p.state = "idle";
+                if (phaseT <= 0) revive(list);
+                return true;
+            }
+
+            // phase === "fight"
             if (standing.length <= 1) {
-                phase = "victory";
-                phaseT = 6;
-                const w = standing[0];
-                if (w) { api.jump(w, 150); api.say(w, "🏆", 3); }
+                // Someone left mid-fight (dragged out of range or removed): no finisher.
+                winner = standing[0] || null;
+                phase = "finish";
+                phaseT = 0;
                 return true;
             }
             for (const p of standing) {
                 if (p.held) continue;
-                let tgt = null;
-                for (const o of standing) if (o !== p && (!tgt || Math.abs(o.x - p.x) < Math.abs(tgt.x - p.x))) tgt = o;
+                const tgt = faceNearest(p, standing);
                 if (!tgt) continue;
+                if (p.bt.charging > 0) {
+                    p.bt.charging -= sdt;
+                    p.state = "idle";
+                    continue;
+                }
                 if (!p.bt.next) p.bt.next = pickMove(p);
                 const move = p.bt.next;
-                const want = move.melee ? 6 : 28;
-                const dx = tgt.x - p.x;
-                const dist = Math.abs(dx);
-                p.dir = dx >= 0 ? 1 : -1;
+                const want = move.melee ? 10 : 28;
+                const dist = Math.abs(tgt.x - p.x);
                 const speed = 10 + p.bt.stats.spd / 10;
-                if (dist > want + 3) { p.x += p.dir * speed * dt; p.state = "walk"; }
-                else if (!move.melee && dist < want - 8) { p.x -= p.dir * speed * 0.6 * dt; p.state = "walk"; }
+                if (p.bt.kb) p.state = "idle";
+                else if (dist > want + 3) { p.x += p.dir * speed * sdt; p.state = "walk"; }
+                else if (!move.melee && dist < want - 8) { p.x -= p.dir * speed * 0.6 * sdt; p.state = "walk"; }
                 else p.state = "idle";
-                p.bt.cd -= dt;
+                p.bt.cd -= sdt;
                 if (p.bt.cd <= 0 && dist <= want + 6) {
-                    attack(p, tgt, move, env);
-                    p.bt.cd = cooldown(p.bt.stats) * rand(0.85, 1.15);
+                    attack(p, tgt, move, list);
+                    p.bt.cd = cooldown(p.bt.stats) * rand(0.85, 1.15) + p.bt.charging;
                     p.bt.next = null;
                 }
             }
             return true;
+        }
+
+        function confetti() {
+            const cols = ["#FF5A5A", "#FFD84A", "#4ADE80", "#60A5FA", "#F472B6", "#FFFFFF"];
+            const parts = [];
+            for (let i = 0; i < 26; i++) {
+                parts.push({ vx: rand(-28, 28), vy: rand(-60, -25), c: cols[i % cols.length], ph: rand(0, 6) });
+            }
+            return parts;
         }
 
         function px(ctx, x, y, color, a) {
@@ -620,6 +848,43 @@
                         }
                         break;
                     }
+                    case "ring": {
+                        // Shockwave from an impact.
+                        const r = 1 + k * e.r;
+                        for (let i = 0; i < 16; i++) {
+                            const ang = (i / 16) * Math.PI * 2;
+                            px(ctx, e.x + Math.cos(ang) * r, e.y + Math.sin(ang) * r * 0.7, c, a * 0.8);
+                        }
+                        break;
+                    }
+                    case "charge": {
+                        // Sparks drawn in towards the fighter while it winds up.
+                        if (!e.owner.bt) break;
+                        const o = api.center(e.owner);
+                        const n = e.big ? 10 : 6;
+                        const reach = (e.big ? 12 : 8) * (1 - k);
+                        for (let i = 0; i < n; i++) {
+                            const ang = (i / n) * Math.PI * 2 + now * 6;
+                            px(ctx, o.x + Math.cos(ang) * reach, o.y + Math.sin(ang) * reach, c, 0.5 + 0.5 * k);
+                        }
+                        if (e.big) disc(ctx, o.x, o.y, Math.round(1 + k * 3), c, 0.25 + 0.25 * k);
+                        break;
+                    }
+                    case "revive":
+                        // A column of light as a fighter gets back up.
+                        for (let i = 0; i < 7; i++) {
+                            const yy = e.y + 6 - ((k * 26 + i * 4) % 26);
+                            px(ctx, e.x + Math.sin(now * 8 + i) * 3, yy, c, a);
+                        }
+                        break;
+                    case "confetti":
+                        for (const pt of e.parts) {
+                            const t = e.t;
+                            const x = e.x + pt.vx * t + Math.sin(now * 5 + pt.ph) * 2;
+                            const y = e.y + pt.vy * t + 40 * t * t;
+                            px(ctx, x, y, pt.c, Math.min(1, (e.life - e.t) * 2));
+                        }
+                        break;
                     case "burst":
                     default: {
                         const r = 1 + k * 4;
@@ -631,20 +896,26 @@
                 }
             }
             ctx.globalAlpha = 1;
-            // Floating numbers live in the DOM, positioned in CSS px.
-            const { PS } = api.size();
-            for (const f of floats) {
-                const y = api.top(f.p) * PS - 10 - f.row * 9 - f.t * 14;
-                f.el.style.opacity = String(1 - f.t);
-                f.el.style.transform = `translate(${Math.round(f.p.x * PS)}px, ${Math.round(y)}px)`;
-            }
         }
 
-        return { tick, draw, reset, shake: () => shake, phase: () => phase };
+        startIntro(); // the first round gets its banner too
+        return {
+            tick, draw, reset, configure, skip,
+            phase: () => phase,
+            round: () => round,
+            shake: () => shake,
+            flash: () => flash,
+            letterbox: () => letterbox,
+            /** How fast fight time runs now: 0 during a freeze frame, slower in the finish. */
+            speed: () => (hitStop > 0 ? 0 : timeScale),
+            hud: () => hud,
+            floats: () => floats,
+        };
     }
 
     return {
         TYPE_MOVES, AGENTS, STRONG, WEAK,
-        fighterFor, maxHp, cooldown, effectiveness, weatherBoost, missChance, damage, createEngine,
+        TIMING, fighterFor, maxHp, cooldown, effectiveness, weatherBoost, missChance, damage,
+        dodgeChance, windUp, createEngine,
     };
 });

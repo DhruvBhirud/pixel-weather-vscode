@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -486,7 +486,14 @@
         "pixelWeather.pets.fight": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Fight mode: with two or more pets they battle with HP bars. Anime characters use moves from their own types, AI agents fight with weapons (sword, laser gun, blaster, hammer, bow…). The weather boosts some moves. The last one standing wins, then everyone gets back up for the next round."
+          "markdownDescription": "Fight mode: with two or more pets they battle with HP bars. Anime characters use moves from their own types, AI agents fight with weapons (sword, laser gun, blaster, hammer, bow…). The weather boosts some moves. Rounds play out like a film: an intro, the fight, a slow-motion finishing blow and the winner's celebration, then a countdown to the next round (see `pixelWeather.pets.respawnSeconds`)."
+        },
+        "pixelWeather.pets.respawnSeconds": {
+          "type": "number",
+          "default": 15,
+          "minimum": 0,
+          "maximum": 600,
+          "markdownDescription": "Fight mode: seconds to wait after a round before the knocked-out pets get back up. A **Skip** button on the countdown starts the next round at once."
         },
         "pixelWeather.pets.size": {
           "type": "number",
