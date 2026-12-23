@@ -1,16 +1,23 @@
-// Pixel Weather — anime pets.
+// Pixel Weather — pets.
 // Each pet is an <img> laid over the canvas, so animated GIF sprites from the
 // community sprite repository play natively. The scene loop drives them through
 // PW_PETS.tick / render, and they read the landscape and weather through
 // window.PW_SCENE. Catalogue sprites load at runtime from raw.githubusercontent.com;
 // the built-in AI mascots (mascots.js) are drawn locally and need no network.
+//
+// Pets act on the weather and the biome: they shelter from storms under the cabin,
+// tent or a tree, seek cactus shade in desert heat, jump in puddles after rain, slide
+// on icy ones, wade at the shore on hot coastal days, lean into strong wind, and
+// dress for it all with accessories from accessories.js.
 (function () {
     "use strict";
 
     const layer = document.getElementById("pets");
     const SH = window.PW_SHARED;
     const MASCOTS = window.PW_MASCOTS;
+    const GEAR = window.PW_GEAR;
     const rand = (a, b) => a + Math.random() * (b - a);
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const cap = (s) => s.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
 
     let pets = [];
@@ -31,15 +38,21 @@
     }
 
     function rebuild() {
-        for (const p of pets) { p.el.remove(); p.bubble.remove(); if (p.badge) p.badge.remove(); }
+        for (const p of pets) removePet(p);
         pets = [];
         if (!cfg.enabled || !scene()) return;
         const { W } = scene().size();
         const n = Math.min(6, cfg.list.length);
-        cfg.list.slice(0, 6).forEach((m, i) => pets.push(makePet(m, W * (0.12 + (0.76 * (i + 0.5)) / n))));
+        cfg.list.slice(0, 6).forEach((m, i) => pets.push(makePet(m, W * (0.12 + (0.76 * (i + 0.5)) / n), i)));
     }
 
-    function makePet(m, x) {
+    function removePet(p) {
+        p.el.remove();
+        p.bubble.remove();
+        for (const g of Object.values(p.gear)) g.remove();
+    }
+
+    function makePet(m, x, idx) {
         const el = document.createElement("img");
         el.className = "pet";
         el.alt = cap(m.name);
@@ -47,12 +60,12 @@
         el.draggable = false;
         const bubble = document.createElement("div");
         bubble.className = "pet-bubble";
-        const badge = document.createElement("div");
-        badge.className = "pet-badge";
         const p = {
-            m, el, bubble, badge, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
+            m, el, bubble, idx, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
             state: "idle", timer: rand(0.5, 2.5), lift: 0, vl: 0, nw: 0, nh: 0, w: 0, h: 0,
             held: false, awake: 0, say: "", sayT: 0, dead: false, shiver: 0, greetCd: rand(2, 6),
+            gear: {}, wear: null, wearT: 0, color: idx, goal: null, think: rand(0.5, 2),
+            boxes: null, float: false, hops: 0, slideT: 0, splashOnLand: false,
         };
         // Built-in mascots: two frames drawn at the scene's pixel size, swapped while moving.
         if (m.mascot && MASCOTS) {
@@ -64,16 +77,98 @@
         }
         const urls = p.frames && p.frames.length ? [p.frames[0]] : m.localSrc ? [m.localSrc] : SH.petSpriteUrls(m.id, cfg.altColors);
         let ui = 0;
+        let measured = false;
         el.onerror = () => {
             ui++;
             if (ui < urls.length) el.src = urls[ui];
-            else { p.dead = true; el.remove(); bubble.remove(); badge.remove(); }
+            else { p.dead = true; removePet(p); }
         };
-        el.onload = () => { p.nw = el.naturalWidth; p.nh = el.naturalHeight; sizePet(p); };
+        el.onload = () => {
+            p.nw = el.naturalWidth;
+            p.nh = el.naturalHeight;
+            sizePet(p);
+            if (!measured) {
+                measured = true;
+                measurePet(p, p.frames && p.frames.length ? p.frames : [el.currentSrc || el.src]);
+            }
+        };
         el.src = urls[0];
-        layer.append(el, bubble, badge);
+        layer.append(el, bubble);
         attachDrag(p);
         return p;
+    }
+
+    /**
+     * Find where the sprite really is inside its image: its opaque box and the top of
+     * its head. Sprites have transparent margins, so without this a pet would float
+     * above the ground and its hat would hang in the air.
+     */
+    function measurePet(p, srcs) {
+        Promise.all(srcs.map(measureImage)).then((boxes) => {
+            if (boxes.every(Boolean)) p.boxes = boxes;
+        });
+    }
+
+    function measureImage(src) {
+        return new Promise((resolve) => {
+            const img = new Image();
+            if (!/^data:/.test(src)) img.crossOrigin = "anonymous";
+            img.onload = () => {
+                try {
+                    const c = document.createElement("canvas");
+                    c.width = img.naturalWidth;
+                    c.height = img.naturalHeight;
+                    const g = c.getContext("2d");
+                    g.drawImage(img, 0, 0);
+                    resolve(opaqueBox(g.getImageData(0, 0, c.width, c.height)));
+                } catch (e) {
+                    resolve(null); // a tainted canvas: fall back to the default box
+                }
+            };
+            img.onerror = () => resolve(null);
+            img.src = src;
+        });
+    }
+
+    function opaqueBox(img) {
+        const { width: w, height: h, data } = img;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+                if (data[(y * w + x) * 4 + 3] > 60) {
+                    if (x < x0) x0 = x;
+                    if (x > x1) x1 = x;
+                    if (y < y0) y0 = y;
+                    if (y > y1) y1 = y;
+                }
+            }
+        }
+        if (x1 < 0) return null;
+        // The head: the opaque columns in the top fifth of the sprite.
+        const band = y0 + Math.max(2, Math.round((y1 - y0) * 0.2));
+        let hx0 = w, hx1 = -1;
+        for (let y = y0; y <= band; y++) {
+            for (let x = x0; x <= x1; x++) {
+                if (data[(y * w + x) * 4 + 3] > 60) {
+                    if (x < hx0) hx0 = x;
+                    if (x > hx1) hx1 = x;
+                }
+            }
+        }
+        return { x0, y0, x1, y1, hx0, hx1, w, h };
+    }
+
+    /** The current frame's box, or a typical one while the measurement is pending. */
+    function boxOf(p) {
+        if (p.boxes) return p.boxes[p.frames ? p.frame || 0 : 0] || p.boxes[0];
+        const w = p.nw, h = p.nh;
+        return { x0: w * 0.25, y0: h * 0.35, x1: w * 0.75, y1: h - 1, hx0: w * 0.35, hx1: w * 0.65, w, h };
+    }
+
+    /** The lowest opaque row over all frames: this row stands on the ground. */
+    function footRow(p) {
+        if (!p.boxes) return p.nh - 1;
+        return Math.max(...p.boxes.map((b) => b.y1));
     }
 
     /** Whole-number scaling keeps the pixel art crisp; shrink only if it would not fit. */
@@ -113,6 +208,7 @@
             start.moved += Math.abs(e.movementX) + Math.abs(e.movementY);
             if (start.moved < 4) return;
             p.held = true;
+            p.goal = null;
             p.el.classList.add("held");
             const { PS } = scene().size();
             p.x = e.clientX / PS;
@@ -127,7 +223,7 @@
                 jump(p, 150);
                 say(p, "♥", 1.5);
                 p.awake = 30;
-                if (p.state === "sleep") p.state = "idle";
+                if (p.state === "sleep") { p.state = "idle"; p.wearT = 0; }
             }
             p.held = false;
             p.el.classList.remove("held");
@@ -144,13 +240,109 @@
             if (Math.abs(p.x - xArt) < 40 && !p.held) {
                 jump(p, 170);
                 say(p, "!", 1.2);
-                if (p.state === "sleep") p.state = "idle";
+                if (p.state === "sleep") { p.state = "idle"; p.wearT = 0; }
                 p.awake = Math.max(p.awake, 10);
             }
         }
     }
 
+    // ---------- weather & biome behaviour ----------
+
+    /** Colder places feel cold sooner: mountains, and desert nights. */
+    function coldThreshold(env) {
+        if (env.biome === "alpine") return 8;
+        if (env.biome === "desert" && env.night) return 12;
+        return 3;
+    }
+
+    function isStormy(env) {
+        return env.thunder > 0.3 || (env.hail || 0) > 0.2 || env.rain > 0.8;
+    }
+
+    function isHot(env) {
+        return env.hot || env.tempC > 27;
+    }
+
+    function nearest(list, x) {
+        let best = null;
+        for (const s of list) if (!best || Math.abs(s.x - x) < Math.abs(best.x - x)) best = s;
+        return best;
+    }
+
+    /** Pets sharing a spot stand side by side instead of on top of each other. */
+    function spread(p, alive) {
+        const i = alive.indexOf(p);
+        return (i - (alive.length - 1) / 2) * 5;
+    }
+
+    /** Pick what to do next from the weather and the biome. Returns a goal or null. */
+    function decide(p, env, S, alive) {
+        const { W } = S.size();
+        const shelters = S.shelters ? S.shelters() : [];
+        if (isStormy(env)) {
+            // In lightning a tree is the wrong place to stand: use the cabin or tent if there is one.
+            const roofs = shelters.filter((s) => s.kind !== "cactus");
+            const buildings = roofs.filter((s) => s.kind === "cabin" || s.kind === "tent");
+            const roof = nearest(env.thunder > 0.3 && buildings.length ? buildings : roofs, p.x);
+            if (roof && Math.abs(roof.x - p.x) < W * 0.6) return { x: roof.x + spread(p, alive), why: "shelter" };
+            return null; // nowhere to go: the huddle rule takes over
+        }
+        if (env.biome === "desert" && !env.night && isHot(env)) {
+            const shade = nearest(shelters.filter((s) => s.kind === "cactus" || s.kind === "tent"), p.x);
+            if (shade) return { x: shade.x + 2 + spread(p, alive) * 0.6, why: "shade" };
+        }
+        if (!env.night) {
+            const puddles = S.puddles ? S.puddles() : [];
+            if (puddles.length && env.rain < 0.8 && Math.random() < 0.35) {
+                const pd = puddles[Math.floor(Math.random() * puddles.length)];
+                return { x: pd.x, why: pd.icy ? "ice" : "puddle" };
+            }
+            if (env.shoreX != null && !p.float && Math.random() < (isHot(env) ? 0.55 : 0.15)) {
+                return { x: env.shoreX - rand(1, 4), why: isHot(env) ? "wade" : "sea", stay: rand(3, 6) };
+            }
+        }
+        return null;
+    }
+
+    /** What happens once a pet reaches its goal. Returns false when the goal is done. */
+    function atGoal(p, env, dt) {
+        const g = p.goal;
+        g.t = (g.t || 0) + dt;
+        if (g.why === "shelter") {
+            if (!isStormy(env)) return false;
+            if (p.sayT <= 0 && Math.random() < dt * 0.15) say(p, "…", 1.5);
+            return true;
+        }
+        if (g.why === "shade") {
+            if (env.night || !isHot(env)) return false;
+            if (p.sayT <= 0 && Math.random() < dt * 0.2) say(p, "💦", 1.6);
+            return true;
+        }
+        if (g.why === "puddle" || g.why === "wade") {
+            if (p.lift === 0 && p.vl === 0) {
+                if (p.hops >= (g.why === "wade" ? 5 : 3)) { p.hops = 0; return false; }
+                p.hops++;
+                jump(p, rand(90, 125));
+                p.splashOnLand = true;
+                if (p.hops === 1) say(p, g.why === "wade" ? "♪" : "!", 1.2);
+            }
+            return true;
+        }
+        if (g.why === "ice") {
+            p.slideT = 0.5;
+            p.x += p.dir * 18 * dt;
+            if (p.sayT <= 0) say(p, "!", 0.9);
+            return g.t < 0.8;
+        }
+        if (g.why === "sea") {
+            p.dir = 1; // look out to sea
+            return g.t < g.stay;
+        }
+        return false;
+    }
+
     let auroraHopCd = 8;
+    let rainbowCd = 4;
 
     function tick(dt) {
         if (!pets.length || !scene()) return;
@@ -159,6 +351,8 @@
         const env = S.env();
         const targets = S.targets ? S.targets() : [];
         const alive = pets.filter((p) => !p.dead && p.nw);
+        const wind = env.wind || 0;
+        const windy = Math.abs(wind) > 25;
 
         // Hop together in awe during an aurora.
         if ((env.aurora || 0) > 0.3 && !env.rain) {
@@ -169,6 +363,22 @@
                     if (!p.held && p.state !== "sleep") {
                         jump(p, rand(95, 130));
                         say(p, "✨", 1.8);
+                    }
+                }
+            }
+        }
+
+        // A rainbow: stop and look.
+        if ((env.rainbow || 0) > 0.3) {
+            rainbowCd -= dt;
+            if (rainbowCd <= 0) {
+                rainbowCd = rand(10, 18);
+                for (const p of alive) {
+                    if (!p.held && p.state !== "sleep" && Math.random() < 0.7) {
+                        p.state = "idle";
+                        p.timer = rand(2, 4);
+                        jump(p, rand(80, 110));
+                        say(p, "🌈", 2);
                     }
                 }
             }
@@ -197,10 +407,16 @@
         }
 
         const anchorX = alive.length > 1 ? alive.reduce((s, p) => s + p.x, 0) / alive.length : null;
+        const icy = (S.puddles ? S.puddles() : []).filter((pd) => pd.icy);
 
         for (const p of alive) {
             p.sayT = Math.max(0, p.sayT - dt);
             p.awake = Math.max(0, p.awake - dt);
+            p.wearT -= dt;
+            if (p.wearT <= 0 || !p.wear) {
+                p.wearT = 0.5;
+                p.wear = GEAR ? GEAR.choose(env, { sleeping: p.state === "sleep", float: p.float, coldAt: coldThreshold(env) }) : null;
+            }
             if (p.held) continue;
 
             // Falling / hopping (lift is in CSS px above the ground).
@@ -208,29 +424,52 @@
                 p.vl -= 420 * dt;
                 p.lift = Math.max(0, p.lift + p.vl * dt);
                 if (p.lift === 0) {
-                    if (p.vl < -200) S.splash(p.x); // a hard landing kicks up snow/water/leaves
+                    if (p.vl < -200 || p.splashOnLand) S.splash(p.x); // puddles, snow, leaves
+                    p.splashOnLand = false;
                     p.vl = 0;
                 }
             }
 
-            // Night: nap, unless recently woken up or chasing a firefly.
+            // Night: nap, unless recently woken up or chasing a firefly. City lights
+            // keep pets up later.
             const hasFirefly = targets.some((t) => t.kind === "firefly" && Math.abs(t.x - p.x) < 22);
-            if (env.night && !hasFirefly && p.awake <= 0 && p.state !== "sleep" && Math.random() < dt * 0.25) {
+            const sleepy = env.biome === "city" ? 0.1 : 0.25;
+            if (env.night && !hasFirefly && p.awake <= 0 && p.state !== "sleep" && !p.goal && Math.random() < dt * sleepy) {
                 p.state = "sleep";
+                p.wearT = 0;
             }
-            if (!env.night && p.state === "sleep") p.state = "idle";
+            if (!env.night && p.state === "sleep") { p.state = "idle"; p.wearT = 0; }
             if (p.state === "sleep") {
                 if (p.sayT <= 0) say(p, "z z", 2.5);
                 continue;
             }
 
-            const hurry = env.rain > 0.3 || env.thunder > 0.3 ? 1.8 : 1;
-            const slow = env.snow > 0.3 || env.hot ? 0.65 : 1;
+            // Strong wind pushes everyone downwind; floaters most of all.
+            if (windy) {
+                const sheltered = p.goal && p.goal.why === "shelter" && p.goal.arrived;
+                const push = (Math.abs(wind) - 25) * 0.05 * (p.float ? 2.2 : 1) * (sheltered ? 0.2 : 1);
+                p.x += Math.sign(wind) * push * dt;
+                if (Math.abs(wind) > 45 && p.sayT <= 0 && Math.random() < dt * 0.2) say(p, "!", 1);
+            }
+
+            // Re-think now and then.
+            p.think -= dt;
+            if (p.think <= 0) {
+                p.think = rand(2, 4);
+                if (!p.goal) p.goal = decide(p, env, S, alive);
+            }
+
+            const fog = (env.fog || 0) > 0.5;
+            const hurry = env.rain > 0.3 || env.thunder > 0.3 || (env.hail || 0) > 0.2 ? 1.8 : 1;
+            const slow = (env.snow > 0.3 || env.hot ? 0.65 : 1) * (fog ? 0.75 : 1);
+            const brisk = env.biome === "city" ? 1.15 : 1;
+            const headwind = windy && p.dir === -Math.sign(wind) ? 0.65 : 1;
+            const pace = p.speed * hurry * slow * brisk * headwind;
             p.timer -= dt;
 
             // Check nearby chase target (firefly, leaf, petal).
             let chaseX = null;
-            if (targets.length) {
+            if (targets.length && !p.goal) {
                 let bestD = 22;
                 for (const t of targets) {
                     const dx = Math.abs(t.x - p.x);
@@ -238,7 +477,18 @@
                 }
             }
 
-            if (chaseX != null && Math.abs(chaseX - p.x) > 2 && p.state !== "sleep") {
+            if (p.goal) {
+                const dx = p.goal.x - p.x;
+                if (Math.abs(dx) > 1.5 && !p.goal.arrived) {
+                    p.dir = dx > 0 ? 1 : -1;
+                    p.state = "walk";
+                    p.x += p.dir * pace * 1.2 * dt;
+                } else {
+                    p.goal.arrived = true;
+                    p.state = "idle";
+                    if (!atGoal(p, env, dt)) { p.goal = null; p.timer = rand(1, 3); }
+                }
+            } else if (chaseX != null && Math.abs(chaseX - p.x) > 2) {
                 p.dir = chaseX > p.x ? 1 : -1;
                 p.x += p.dir * p.speed * 1.45 * dt;
                 if (Math.abs(chaseX - p.x) < 6 && Math.random() < dt * 1.2) {
@@ -258,17 +508,29 @@
                         p.dir = -p.dir;
                     }
                 }
-                // Shiver in the snow now and then.
+                // Shiver in the cold, catch snowflakes, wonder about the fog.
                 if (env.snow > 0.3 && Math.random() < dt * 0.4) p.shiver = 0.6;
+                if (env.snow > 0.3 && Math.random() < dt * 0.15) { jump(p, 70); say(p, "*", 0.8); }
+                if (fog && p.sayT <= 0 && Math.random() < dt * 0.08) say(p, "?", 1.2);
             } else if (p.state === "walk") {
-                p.x += p.dir * p.speed * hurry * slow * dt;
-                if (p.x < 3) { p.x = 3; p.dir = 1; }
-                if (p.x > W - 3) { p.x = W - 3; p.dir = -1; }
+                // Icy puddles send walkers sliding.
+                const onIce = icy.some((pd) => Math.abs(pd.x - p.x) < pd.w / 2 + 1);
+                if (onIce && p.lift === 0 && !p.float) {
+                    if (p.slideT <= 0 && p.sayT <= 0) say(p, "!", 0.8);
+                    p.slideT = 0.6;
+                }
+                const slide = p.slideT > 0 ? 2.4 : 1;
+                p.x += p.dir * pace * slide * dt;
                 if (Math.random() < dt * 0.25) jump(p, rand(70, 110)); // an occasional bounce
                 if (env.snowCover > 0.1) S.clearSnow(p.x, 1.5); // leaves a path in the snow
                 if (p.timer <= 0) { p.state = "idle"; p.timer = rand(1, 4); }
             }
-            p.x = Math.max(3, Math.min(W - 3, p.x));
+            p.slideT = Math.max(0, p.slideT - dt);
+
+            // Walkers stay on the sand at the coast; floaters may hover over the sea.
+            const right = env.shoreX != null && !p.float ? env.shoreX : W - 3;
+            if (p.x < 3) { p.x = 3; p.dir = 1; }
+            if (p.x > right) { p.x = right; if (!p.goal) p.dir = -1; }
             p.shiver = Math.max(0, p.shiver - dt);
             animate(p, dt);
         }
@@ -295,11 +557,108 @@
         }
     }
 
-    function weatherBadgeFor(env) {
-        if (env.rain > 0.25) return "☂";
-        if (env.hot || (env.uv != null && env.uv >= 8)) return "🕶";
-        if (env.tempC != null && env.tempC <= 0 && !env.night) return "❄";
-        return "";
+    // ---------- accessories ----------
+
+    function gearEl(p, slot) {
+        let el = p.gear[slot];
+        if (!el) {
+            el = document.createElement("img");
+            el.className = `pet-gear gear-${slot}`;
+            el.draggable = false;
+            el.alt = "";
+            layer.insertBefore(el, p.bubble);
+            p.gear[slot] = el;
+        }
+        return el;
+    }
+
+    function hideGear(p, slot) {
+        if (p.gear[slot]) p.gear[slot].style.display = "none";
+    }
+
+    function showGear(p, slot, it, x, y, extra) {
+        const el = gearEl(p, slot);
+        if (el.dataset.src !== it.src) {
+            el.dataset.src = it.src;
+            el.src = it.src;
+        }
+        el.style.display = "block";
+        el.style.width = it.cw + "px";
+        el.style.height = it.ch + "px";
+        el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)${extra || ""}`;
+    }
+
+    /** Render one item at `px` screen pixels per art pixel, with its size in CSS px. */
+    function item(name, p, px, opts) {
+        const r = GEAR.render(name, p.color, px, opts);
+        if (!r) return null;
+        return { src: r.src, cw: r.w * px, ch: r.h * px };
+    }
+
+    /**
+     * Place the pet's accessories around its measured body. `left`/`top` are the
+     * sprite's CSS position; `flip` is true when it faces right.
+     */
+    function renderGear(p, left, top, flip, env) {
+        const wear = p.wear;
+        if (!GEAR || !wear || p.held) {
+            for (const s of Object.keys(p.gear)) hideGear(p, s);
+            return;
+        }
+        const { PS } = scene().size();
+        const k = p.w / p.nw; // CSS px per sprite px
+        const b = boxOf(p);
+        const mapX = (xn) => (flip ? left + p.w - xn * k : left + xn * k);
+        const bodyL = Math.min(mapX(b.x0), mapX(b.x1 + 1));
+        const bodyR = Math.max(mapX(b.x0), mapX(b.x1 + 1));
+        const bodyW = bodyR - bodyL;
+        const bodyH = (b.y1 + 1 - b.y0) * k;
+        const headX = (mapX(b.hx0) + mapX(b.hx1 + 1)) / 2;
+        const headW = (b.hx1 + 1 - b.hx0) * k;
+        const headY = top + b.y0 * k;
+        const front = flip ? 1 : -1; // sprites face left unless flipped
+        const a = Math.max(2, Math.round(PS * Math.max(1, cfg.size))); // accessory pixel size
+        const mirror = flip ? " scaleX(-1)" : "";
+
+        // A poncho over the middle of the body; the face and feet stay visible.
+        if (wear.body) {
+            const w = Math.round((bodyW * 0.85) / a) + 1;
+            const h = Math.max(3, Math.round((bodyH * 0.4) / a));
+            const it = item("raincoat", p, a, { w, h });
+            showGear(p, "body", it, (bodyL + bodyR) / 2 - it.cw / 2, headY + bodyH * 0.42, "");
+        } else hideGear(p, "body");
+
+        // Scarf at the neck, its tail on the back.
+        if (wear.neck) {
+            const it = item("scarf", p, a, { w: Math.round((bodyW * 0.7) / a) });
+            const neckY = headY + bodyH * (p.m.mascot ? 0.45 : 0.32);
+            showGear(p, "neck", it, (bodyL + bodyR) / 2 - it.cw / 2, neckY, mirror);
+        } else hideGear(p, "neck");
+
+        // Hat on the head, scaled up for big heads.
+        if (wear.head) {
+            const base = GEAR.ITEMS[wear.head].grid[0].length;
+            const s = clamp(Math.round((headW * 0.85) / (base * a)), 1, 3);
+            const it = item(wear.head, p, a * s);
+            const sink = wear.head === "nightcap" ? 2 : 1; // how far it sits down on the head
+            showGear(p, "head", it, headX - it.cw / 2, headY - it.ch + sink * a * s, mirror);
+        } else hideGear(p, "head");
+
+        // Umbrella held up at the front, tilting with the wind.
+        if (wear.hand) {
+            const it = item(wear.hand, p, a);
+            const tilt = clamp((env.wind || 0) * 0.5, -28, 28);
+            const x = headX + front * bodyW * 0.3 - it.cw / 2;
+            const y = headY + bodyH * 0.35 - it.ch;
+            showGear(p, "hand", it, x, y, ` rotate(${tilt.toFixed(1)}deg)`);
+        } else hideGear(p, "hand");
+
+        // Lantern at the front, glowing.
+        if (wear.side) {
+            const it = item(wear.side, p, a);
+            const edge = front > 0 ? bodyR : bodyL;
+            showGear(p, "side", it, edge + front * a - it.cw / 2, headY + bodyH * 0.45, "");
+        } else hideGear(p, "side");
     }
 
     function render() {
@@ -307,30 +666,25 @@
         const S = scene();
         const { H, PS } = S.size();
         const env = S.env();
-        const badgeIcon = weatherBadgeFor(env);
         if (H !== lastH) { lastH = H; for (const p of pets) sizePet(p); }
         for (const p of pets) {
             if (p.dead || !p.w) continue;
+            const k = p.w / p.nw;
             const ground = S.groundAt(p.x) * PS;
             const jitter = p.shiver > 0 ? Math.round(Math.sin(performance.now() / 30) * 1.5) : 0;
+            const sway = p.float && Math.abs(env.wind || 0) > 25 ? Math.round(Math.sin(performance.now() / 180 + p.idx) * 2) : 0;
             const left = Math.round(p.x * PS - p.w / 2 + jitter);
-            const top = Math.round(ground - p.h - p.lift + 2);
+            // Stand the lowest opaque row on the ground, not the image's bottom edge.
+            const top = Math.round(ground - (footRow(p) + 1) * k - p.lift + 1 + sway);
+            const flip = p.dir > 0;
             // Front sprites face left, so flip them when walking right.
-            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${p.dir > 0 ? -1 : 1})`;
+            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${flip ? -1 : 1})`;
             p.el.classList.toggle("sleeping", p.state === "sleep");
-            if (p.badge) {
-                if (badgeIcon && p.state !== "sleep" && !p.held) {
-                    p.badge.textContent = badgeIcon;
-                    p.badge.style.display = "block";
-                    p.badge.style.transform = `translate(${Math.round(left + p.w / 2 - 5)}px, ${Math.round(top - 10)}px)`;
-                } else {
-                    p.badge.style.display = "none";
-                }
-            }
+            renderGear(p, left, top, flip, env);
             if (p.sayT > 0) {
                 p.bubble.textContent = p.say;
                 p.bubble.style.opacity = String(Math.min(1, p.sayT));
-                p.bubble.style.transform = `translate(${Math.round(p.x * PS + p.w * 0.2)}px, ${Math.round(top - 4 - (1 - Math.min(1, p.sayT)) * 6)}px)`;
+                p.bubble.style.transform = `translate(${Math.round(p.x * PS + p.w * 0.2)}px, ${Math.round(top + boxOf(p).y0 * k - 14 - (1 - Math.min(1, p.sayT)) * 6)}px)`;
             } else {
                 p.bubble.style.opacity = "0";
             }

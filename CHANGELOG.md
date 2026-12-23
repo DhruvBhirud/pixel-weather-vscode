@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0
+
+- Pets act on the weather and the biome: they shelter from storms in the cabin or tent (or
+  under a tree), jump in puddles, slide on ice, lean into strong wind, rest in cactus shade
+  in desert heat, wade at the shore on hot coastal days, stop to look at rainbows, walk
+  faster in the city and feel the cold sooner in the mountains.
+- Pet accessories drawn in pixel art: umbrellas (blown inside out by strong gusts), raincoat
+  and sou'wester, hard hat for hail, beanie and scarf, sun hat, lantern, and a nightcap for
+  sleeping pets. They replace the emoji weather badges.
+- Pets now stand on the ground: sprites with transparent margins no longer float.
+
 ## 1.4.1
 
 - AI mascots redrawn to look more like the assistants they are named after: Gemini's

@@ -2159,7 +2159,28 @@
             rain: cur.rain, snow: cur.snow, thunder: cur.thunder, wind: cur.wind * gust,
             snowCover, hot: tempC() > 30, tempC: tempC(), aurora: cur.aurora,
             uv: data ? data.uv : null, propX: prop ? prop.x : null,
+            fog: cur.fog, hail: cur.hail, drizzle: cur.drizzle, rainbow: cur.rainbow, icy: cur.icy,
+            light: lastEnv ? lastEnv.light : 1, season: currentSeason(), biome: currentBiome(),
+            // Coastal scenes turn to sea on the right; walkers stay on the sand.
+            shoreX: currentBiome() === "coastal" ? Math.round(W * 0.47) : null,
         }),
+        // Places to wait out the weather: the cabin or tent, trees, and cacti for shade.
+        shelters: () => {
+            const out = [];
+            if (prop) out.push({ kind: prop.kind, x: prop.x });
+            for (const t of trees) out.push({ kind: "tree", x: t.x });
+            for (const c of cacti) out.push({ kind: "cactus", x: c.x });
+            return out;
+        },
+        // Puddles that hold water now (the same rule drawPuddles uses), or ice.
+        puddles: () => {
+            const wet = clamp(cur.rain * 2 + (data && data.recentRain ? 0.55 : 0), 0, 1);
+            const icy = cur.icy > 0.5 || (wet > 0.1 && tempC() <= 0);
+            if (wet < 0.08 && !icy) return [];
+            return puddles
+                .filter((p) => !(snowCover * (1 - (snowClear[p.x] || 0)) > 0.45 && !icy))
+                .map((p) => ({ x: p.x + p.w / 2, w: p.w, icy }));
+        },
         targets: () => {
             const out = [];
             for (const f of fireflies) out.push({ kind: "firefly", x: f.x, y: f.y });

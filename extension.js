@@ -517,6 +517,7 @@ class WeatherProvider {
 <script nonce="${nonce}" src="${src("audio.js")}"></script>
 <script nonce="${nonce}" src="${src("scene.js")}"></script>
 <script nonce="${nonce}" src="${src("mascots.js")}"></script>
+<script nonce="${nonce}" src="${src("accessories.js")}"></script>
 <script nonce="${nonce}" src="${src("pets.js")}"></script>
 </body>
 </html>`;

@@ -249,13 +249,21 @@ body {
     white-space: nowrap;
 }
 
-.pet-badge {
+/* Pet accessories (accessories.js): drawn over the pet, never catch the pointer. */
+.pet-gear {
     position: absolute;
     left: 0;
     top: 0;
-    font-size: 10px;
-    line-height: 1;
     pointer-events: none;
-    filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.7));
+    image-rendering: pixelated;
     display: none;
+}
+
+/* The umbrella tilts around the paw that holds it. */
+.pet-gear.gear-hand {
+    transform-origin: 50% 100%;
+}
+
+.pet-gear.gear-side {
+    filter: drop-shadow(0 0 3px rgba(255, 210, 110, 0.85));
 }

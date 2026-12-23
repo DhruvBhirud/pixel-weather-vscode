@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.3.1-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.0-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -28,7 +28,7 @@
 - **Retro color palettes** — switch from `realistic` or transparent `theme` blending to **Game Boy**, **Sakura**, **PICO-8**, or **Nord**.
 - **Interactive scene** — drag across the sky to blow rain and clouds, sweep snow off the ground, clear gaps in fog, shake trees, squeeze rain clouds, wish on stars, and poke the cabin chimney or campfire.
 - **Optional ambient audio** — synthesized locally with the **Web Audio API** (zero audio files, zero network calls): rain patter, wind, distant thunder, and warm night crickets. Off by default with a one-click title-bar toggle.
-- **Optional anime pets** — keep up to 6 wandering pixel pets that react to weather, greet each other, huddle during storms, hop together under auroras, chase fireflies and leaves, wear weather badges (`☂`, `🕶`, `❄`), or load your own offline sprites.
+- **Optional anime pets** — keep up to 6 wandering pixel pets that react to weather, greet each other, huddle during storms, hop together under auroras, chase fireflies and leaves, shelter from storms, jump in puddles, and dress for the weather (umbrellas, raincoats, beanies, scarves, sun hats, lanterns), or load your own offline sprites.
 - **Built for developers** — pin the forecast card with a 12-hour pixel sparkline, save & switch favorite cities, opt in to gentle weather alerts, export crisp PNG snapshots, works offline, and moves anywhere (sidebar, secondary sidebar, or bottom panel).
 
 ---
@@ -114,7 +114,38 @@ Off by default. Enable with `pixelWeather.pets.enabled` or via the view title ba
 - `Pixel Weather: Remove an Anime Pet…`
 - `Pixel Weather: Toggle Anime Pets`
 
-Pets wander, rest, sleep at night, leave trails in snow, jump when startled by lightning, greet neighbors (`♥` / `♪`), huddle in thunderstorms or cold snow, hop together under auroras (`✨`), chase fireflies and falling leaves, and display tiny weather badges (`☂`, `🕶`, `❄`). Click to wake/play or drag to pick them up.
+Pets wander, rest, sleep at night, leave trails in snow, jump when startled by lightning, greet neighbors (`♥` / `♪`), huddle in thunderstorms or cold snow, hop together under auroras (`✨`), and chase fireflies and falling leaves. Click to wake/play or drag to pick them up.
+
+### Weather and biome behaviour
+
+| When | What pets do |
+| --- | --- |
+| Thunderstorm, hail or heavy rain | Run for the cabin or tent (in lightning they avoid trees), or under a tree; huddle together if there is no shelter |
+| Light or moderate rain, or wet puddles after rain | Jump in puddles to splash |
+| Freezing weather | Slide across icy puddles |
+| Strong wind | Get pushed downwind and walk slower into it; floating mascots sway |
+| Fog | Wander slower, and wonder about it (`?`) |
+| Snow | Shiver, catch snowflakes, leave trails |
+| Rainbow | Stop, hop and look (`🌈`) |
+| Desert heat | Rest in the shade of a cactus or the tent (`💦`) |
+| Coast | Walkers stay on the sand; on hot days they wade and splash at the shore, otherwise they stop to look at the sea |
+| City | Walk a little faster, and stay up later at night |
+| Mountains | Feel the cold sooner (beanie and scarf from 8 °C) |
+
+### Accessories
+
+| Weather | Accessory |
+| --- | --- |
+| Rain | An umbrella (each pet has its own colour), tilted by the wind; blown inside out in gusts over 30 km/h |
+| Storm or rain in strong wind | A yellow sou'wester and raincoat |
+| Hail | A hard hat |
+| Cold or snow | A knitted beanie and a scarf |
+| Hot sun or high UV | A straw sun hat |
+| Dark or foggy | A glowing lantern |
+| Asleep | A nightcap |
+
+Accessories are placed from each sprite's measured head and body, so they fit the AI
+mascots and character sprites alike.
 
 ### AI mascots
 
