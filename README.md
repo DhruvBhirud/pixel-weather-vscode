@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.4-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.5-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -23,7 +23,7 @@
 ## Why you'll love it
 
 - **Real weather, alive in pixels** — powered by [Open-Meteo](https://open-meteo.com) (free, no key). Clouds drift with the real wind speed and direction; rain slants and forms rippling puddles; snow piles up on roofs and hills and melts when temperatures rise; hail bounces; lightning flashes across stormy skies; rainbows appear after rain; and high latitudes get live **northern & southern lights** driven by NOAA's Kp index.
-- **Eleven handcrafted procedural biomes** — `auto` measures the real place (terrain height and relief, distance to the sea, five years of climate, population) and picks **meadow**, **alpine**, **desert**, **coastal** (with shimmering moon & sun reflections, and palms in the tropics), **city** (skylines with glowing windows at night), **rainforest**, **savanna**, **steppe**, **mediterranean**, **taiga**, or **tundra**. Switch or preview any biome instantly from the toolbar.
+- **Eleven handcrafted procedural biomes** — `auto` measures the real place (terrain height and relief, distance to the sea, five years of climate, population) and picks **meadow**, **alpine**, **desert**, **coastal** (with shimmering moon & sun reflections, and palms in the tropics), **city** (a layered skyline of glass, brick and stone towers over a street with lamps and traffic; lights come on window by window from dusk, under a city glow; click a building to switch its lights), **rainforest**, **savanna**, **steppe**, **mediterranean**, **taiga**, or **tundra**. Switch or preview any biome instantly from the toolbar.
 - **Cozy details & astronomy** — toggle a **cabin** with a glowing dusk window and wind-blown chimney smoke, or a **tent** with a flickering campfire. Real sunrise/sunset sky gradients, accurate moon phase and sky position, twinkling stars, **annual meteor showers** (Perseids, Geminids, and more), warm **fireflies**, and **heat shimmer** on blazing days.
 - **Retro color palettes** — switch from `realistic` or transparent `theme` blending to **Game Boy**, **Sakura**, **PICO-8**, or **Nord**.
 - **Interactive scene** — drag across the sky to blow rain and clouds, sweep snow off the ground, clear gaps in fog, shake trees, squeeze rain clouds, wish on stars, and poke the cabin chimney or campfire.

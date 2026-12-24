@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.5
+
+- A richer city, day and night. The mountains behind it are now a hazy far skyline, and the
+  towers vary: concrete, sandstone, brick, dark steel and glass, with setbacks, spires,
+  slanted roofs, water tanks, rooftop units and antennas.
+- By day, glass reflects the sky and each tower has a sunlit side. From golden hour (or on a
+  dark stormy day) windows light up one by one, with the odd flickering TV, and at night a
+  warm city glow sits over the skyline, stronger under cloud, and hides most of the stars.
+- A street runs in front: pavement, a two-lane road with traffic, and street lamps that
+  light up at night. Headlights, tail-lights and lamps reflect on a wet road; aviation
+  lights blink on spires and antennas; snow settles on the rooftops.
+- Click a building to switch its lights on or off.
+
 ## 1.5.4
 
 - Fight HUD in Devanagari, Hinglish style (`pixelWeather.pets.fightLanguage`, default

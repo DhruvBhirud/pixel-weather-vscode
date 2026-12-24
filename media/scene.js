@@ -381,6 +381,7 @@
     // ---------- terrain ----------
     let back = [], front = [], hills = [], stars = [], trees = [], accents = [];
     let buildings = [], cacti = [], puddles = [], prop = null;
+    let farLights = [], lamps = [], cars = [];
     let smoke = [], fireflies = [];
     let backMax = 1, frontMax = 1;
     let waterY = 0;
@@ -443,6 +444,17 @@
         } else if (biome === "taiga") {
             back = ridge(rnd, 26, H * 0.2, H * 0.36, 0.5, 0.9, 2);
             front = ridge(rnd, 20, H * 0.12, H * 0.24, 0.45, 0.85, 2);
+        } else if (biome === "city") {
+            // A hazy far skyline stands in for hills; the near towers are drawn live.
+            back = new Array(W).fill(0);
+            for (let x = 0; x < W;) {
+                const w = 3 + Math.floor(rnd() * 6);
+                const h = Math.round(lerp(H * 0.24, H * 0.52, rnd()));
+                for (let i = 0; i < w && x + i < W; i++) back[x + i] = h;
+                if (rnd() < 0.2 && x + (w >> 1) < W) back[x + (w >> 1)] += 2 + Math.floor(rnd() * 4);
+                x += w;
+            }
+            front = new Array(W).fill(0);
         } else if (biome === "tundra") {
             // Icy mountains far off over a flat, open plain.
             back = ridge(rnd, 22, H * 0.22, H * 0.42, 0.7, 1.2, 2);
@@ -462,6 +474,8 @@
                 const shore = clamp((x - W * 0.42) / (W * 0.12), 0, 1);
                 const landH = hb + Math.sin(x * f1 + p1) * H * 0.02;
                 hills[x] = Math.max(1, Math.round(lerp(landH, H - waterY, shore)));
+            } else if (biome === "city") {
+                hills[x] = Math.round(hb); // a level street
             } else {
                 hills[x] = Math.max(1, Math.round(hb + Math.sin(x * f1 + p1) * H * (biome === "desert" ? 0.04 : 0.03) + Math.sin(x * f2 + p2) * H * 0.015));
             }
@@ -475,20 +489,47 @@
         }
 
         // Biome-specific structures: city skyline & desert cacti.
-        buildings = [];
+        buildings = []; farLights = []; lamps = []; cars = [];
         if (biome === "city") {
-            let bx = 0;
+            const ground = H - Math.round(hb);
+            let bx = -2;
             while (bx < W) {
-                const bw = 5 + Math.floor(rnd() * 8);
-                const bh = Math.round(lerp(H * 0.16, H * 0.46, rnd()));
+                const bw = 5 + Math.floor(rnd() * 9);
+                const bh = Math.round(lerp(H * 0.2, H * 0.5, Math.pow(rnd(), 1.2)));
+                const facade = Math.floor(rnd() * CITY_FACADES.length);
+                const glass = CITY_FACADES[facade].glass;
+                const r = rnd();
+                const style = bh > H * 0.36 && r < 0.3 ? "spire" : r < 0.55 ? "stepped" : r < 0.7 && bw >= 7 ? "slant" : "flat";
+                // Glass towers read as continuous bands; masonry as punched windows.
                 const wins = [];
-                for (let wy = 3; wy < bh - 2; wy += 3) {
-                    for (let wx = 1; wx < bw - 1; wx += 2) {
-                        if (rnd() < 0.72) wins.push({ wx, wy, ph: rnd() * 6.28, lit: rnd() < 0.68, warm: rnd() < 0.75 });
+                for (let wy = 2; wy < bh - 2; wy += glass ? 2 : 3) {
+                    for (let wx = 1; wx < bw - 1; wx += glass ? 1 : 2) {
+                        wins.push({ wx, wy, ph: rnd() * 6.28, on: rnd(), warm: rnd() < 0.72, tv: rnd() < 0.05 });
                     }
                 }
-                buildings.push({ x: bx, w: bw, h: bh, ant: rnd() < 0.35 ? 2 + Math.floor(rnd() * 4) : 0, wins });
-                bx += bw + Math.floor(rnd() * 2);
+                buildings.push({
+                    x: bx, w: bw, h: bh, facade, glass, style, wins, flip: false,
+                    inset: bw >= 8 ? 2 : 1, step: 2 + Math.floor(rnd() * 4),
+                    ant: style === "flat" && rnd() < 0.4 ? 2 + Math.floor(rnd() * 4) : 0,
+                    tank: style === "flat" && bw >= 7 && rnd() < 0.45 ? 1 + Math.floor(rnd() * (bw - 5)) : -1,
+                    ac: style !== "spire" && rnd() < 0.5 ? 1 + Math.floor(rnd() * (bw - 3)) : -1,
+                });
+                bx += bw + Math.floor(rnd() * 3);
+            }
+            // Lit windows in the far skyline, a dot every few rows.
+            for (let x = 0; x < W; x += 2) {
+                for (let y = H - back[x] + 2; y < ground - 1; y += 3) {
+                    if (rnd() < 0.16) farLights.push({ x, y, on: rnd(), warm: rnd() < 0.7 });
+                }
+            }
+            for (let x = 8 + Math.floor(rnd() * 10); x < W - 2; x += 22 + Math.floor(rnd() * 8)) lamps.push(x);
+            const nCars = Math.max(2, Math.round(W / 40));
+            for (let i = 0; i < nCars; i++) {
+                const lane = i % 2;
+                cars.push({
+                    x0: rnd() * (W + 16), lane, len: rnd() < 0.12 ? 7 : 4 + Math.floor(rnd() * 2),
+                    v: (lane ? 1 : -1) * (9 + rnd() * 9), col: CAR_COLOURS[Math.floor(rnd() * CAR_COLOURS.length)],
+                });
             }
         }
         cacti = [];
@@ -612,9 +653,9 @@
             frontBase = [70, 82, 102]; frontRim = [122, 136, 158];
             hillBase = env.season === "winter" ? [88, 92, 98] : [52, 86, 56];
         } else if (biome === "city") {
-            backBase = [78, 84, 102]; backRim = [116, 122, 142];
+            backBase = [112, 122, 146]; backRim = [146, 156, 178];
             frontBase = [56, 60, 76]; frontRim = [92, 98, 114];
-            hillBase = [58, 60, 68];
+            hillBase = [112, 110, 108];
         } else if (BIOME_GROUND[biome]) {
             const g = BIOME_GROUND[biome];
             backBase = g.back; backRim = g.backRim;
@@ -648,7 +689,7 @@
                 const top = H - h;
                 // Slope over a wider window so the 2-column jitter doesn't stripe the faces.
                 const slope = hs[Math.min(W - 1, x + 3)] - hs[Math.max(0, x - 3)];
-                const face = slope > 1 ? "up" : slope < -1 ? "down" : "flat";
+                const face = biome === "city" ? "flat" : slope > 1 ? "up" : slope < -1 ? "down" : "flat";
                 tctx.fillStyle = cols[face];
                 tctx.fillRect(x, top, 1, h);
                 let snowDepth = 0;
@@ -675,33 +716,243 @@
         }
     }
 
-    function drawCity(env) {
-        if (!buildings.length) return;
-        const body = rgb(mix(tint(mul([40, 44, 58], env.light), env.tint, 0.55), [190, 195, 200], cur.fog * 0.35));
-        const edge = rgb(mix(tint(mul([62, 68, 86], env.light), env.tint, 0.55), [190, 195, 200], cur.fog * 0.35));
-        const nightOn = clamp((0.72 - env.light) / 0.35, 0, 1);
-        const groundY = H - 2;
+    // City facade bases, before light, tint and fog.
+    const CITY_FACADES = [
+        { c: [150, 150, 156] },             // concrete
+        { c: [176, 152, 122] },             // sandstone
+        { c: [140, 88, 72] },               // brick
+        { c: [84, 120, 152], glass: true }, // blue glass
+        { c: [78, 84, 100] },               // dark steel
+        { c: [92, 130, 124], glass: true }, // green glass
+    ];
+    const CAR_COLOURS = [[198, 54, 48], [232, 196, 72], [70, 110, 190], [220, 222, 226], [52, 56, 64], [86, 150, 96]];
+
+    /** Building under an art pixel, or null. */
+    function buildingAt(x, y) {
+        const ground = H - (hills[0] || 0);
         for (const b of buildings) {
-            const top = groundY - b.h;
+            if (x >= b.x && x < b.x + b.w && y >= ground - b.h - 2 && y < ground) return b;
+        }
+        return null;
+    }
+
+    function drawCity(env, sun) {
+        if (!buildings.length) return;
+        const L = env.light;
+        // Lights come on from golden hour, and on a dark stormy day too.
+        const nightOn = clamp((0.85 - L) / 0.45, 0, 1);
+        const dayOn = 1 - nightOn;
+        const fogK = cur.fog * 0.35;
+        const fogC = [190, 195, 200];
+        const shade = (c, k = 1) => mix(tint(mul(c, L * k), env.tint, 0.55), fogC, fogK);
+        const ground = H - (hills[0] || 0);
+        const time2 = time;
+
+        // Light pollution: a warm glow over the skyline, stronger under cloud.
+        const glowOn = Math.min(nightOn, env.star * 1.5);
+        if (glowOn > 0.02 && settings.sky !== "theme") {
+            const glowA = glowOn * (0.14 + 0.22 * cur.cloud) * (1 - cur.fog * 0.5);
+            const g = ctx.createLinearGradient(0, ground - H * 0.7, 0, ground);
+            g.addColorStop(0, "rgba(255,150,80,0)");
+            g.addColorStop(1, `rgba(255,160,90,${glowA.toFixed(3)})`);
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, W, ground);
+        }
+        // Windows in the far skyline.
+        if (nightOn > 0.05) {
+            const a = nightOn * 0.5 * (1 - cur.fog * 0.85);
+            const warm = rgba([255, 214, 140], a), cool = rgba([190, 220, 255], a);
+            for (const f of farLights) {
+                if (f.on > nightOn) continue;
+                ctx.fillStyle = f.warm ? warm : cool;
+                ctx.fillRect(f.x, f.y, 1, 1);
+            }
+        }
+
+        const snowy = snowCover > 0.15;
+        const snowC = rgb(shade([236, 240, 248]));
+        const beacons = [];
+        for (const b of buildings) {
+            const top = ground - b.h;
+            const base = CITY_FACADES[b.facade].c;
+            const bodyC = shade(base);
+            const body = rgb(bodyC);
+            const litC = rgb(shade(mix(base, [255, 240, 210], 0.3), 1.12));
+            const darkC = rgb(shade(base, 0.68));
+            const rimC = rgb(shade(mix(base, [236, 238, 242], 0.35), 1.08));
+            const roofs = []; // [x, y, w] rows that can hold snow
+
+            // Crown above the main body.
             ctx.fillStyle = body;
-            ctx.fillRect(b.x, top, b.w, b.h + 2);
-            ctx.fillStyle = edge;
-            ctx.fillRect(b.x, top, b.w, 1);
+            const cx = b.x + (b.w >> 1);
+            if (b.style === "stepped") {
+                ctx.fillRect(b.x + b.inset, top - b.step, b.w - 2 * b.inset, b.step);
+                roofs.push([b.x + b.inset, top - b.step, b.w - 2 * b.inset]);
+                roofs.push([b.x, top, b.inset], [b.x + b.w - b.inset, top, b.inset]);
+            } else if (b.style === "spire") {
+                const w1 = Math.max(1, b.w - 2), w2 = Math.max(1, b.w - 4);
+                ctx.fillRect(b.x + 1, top - 2, w1, 2);
+                ctx.fillRect(b.x + 2, top - 4, w2, 2);
+                ctx.fillStyle = darkC;
+                ctx.fillRect(cx, top - 9, 1, 5);
+                beacons.push([cx, top - 9]);
+                roofs.push([b.x + 2, top - 4, w2]);
+            } else if (b.style === "slant") {
+                for (let i = 0; i < b.w; i++) {
+                    const extra = Math.floor(i * 0.5);
+                    if (extra) ctx.fillRect(b.x + i, top - extra, 1, extra);
+                }
+            } else {
+                roofs.push([b.x, top, b.w]);
+            }
+            ctx.fillStyle = body;
+            ctx.fillRect(b.x, top, b.w, b.h);
+            // The face toward the sun is lit, the other in shade; at night just depth.
+            const leftLit = sun ? sun.x < b.x + b.w / 2 : false;
+            if (sun && dayOn > 0.25) {
+                ctx.fillStyle = litC;
+                ctx.fillRect(leftLit ? b.x : b.x + b.w - 1, top, 1, b.h);
+            }
+            ctx.fillStyle = darkC;
+            ctx.fillRect(sun && dayOn > 0.25 && !leftLit ? b.x : b.x + b.w - 1, top, 1, b.h);
+            ctx.fillStyle = rimC;
+            if (b.style !== "slant") ctx.fillRect(b.x, top, b.w, 1);
+
+            // Windows: sky reflections by day, lights that come on one by one at dusk.
+            const unlit = rgb(mix(
+                b.glass ? mix(bodyC, env.skyBot, 0.55) : mix(mul(bodyC, 0.5), env.skyBot, 0.3),
+                mul(bodyC, 0.55), nightOn));
+            const glint = rgb(mix(env.skyBot, [255, 255, 255], 0.55));
+            const glintOn = b.glass && sun && dayOn > 0.5;
+            for (const w of b.wins) {
+                const x = b.x + w.wx, y = top + w.wy;
+                if (x < 0 || x >= W) continue;
+                // Glass towers light fewer panes, or their bands would turn into solid slabs.
+                let on = nightOn > 0.05 && w.on < nightOn * (b.glass ? 0.4 : 0.66) && Math.sin(time2 * 0.04 + w.ph * 11) > -0.8;
+                if (b.flip) on = !on;
+                if (on) {
+                    const glow = Math.max(nightOn, 0.6);
+                    if (w.tv) {
+                        const fl = 0.55 + 0.45 * Math.abs(Math.sin(time2 * 7 + w.ph * 3) * Math.sin(time2 * 2.3 + w.ph));
+                        ctx.fillStyle = rgba([150, 190, 255], glow * fl);
+                    } else {
+                        const fl = 0.85 + 0.15 * Math.sin(time2 * 0.5 + w.ph);
+                        ctx.fillStyle = rgba(w.warm ? [255, 220, 130] : [200, 228, 255], glow * fl);
+                    }
+                } else if (glintOn && (w.wx + w.wy) % 7 === 0) {
+                    ctx.fillStyle = glint;
+                } else {
+                    ctx.fillStyle = unlit;
+                }
+                ctx.fillRect(x, y, 1, 1);
+            }
+
+            // Roof gear.
             if (b.ant > 0) {
-                ctx.fillRect(b.x + (b.w >> 1), top - b.ant, 1, b.ant);
-                if (nightOn > 0.2 && Math.sin(time * 2.5 + b.x) > 0) {
-                    ctx.fillStyle = "rgb(255,70,70)";
-                    ctx.fillRect(b.x + (b.w >> 1), top - b.ant, 1, 1);
+                ctx.fillStyle = darkC;
+                ctx.fillRect(cx, top - b.ant, 1, b.ant);
+                beacons.push([cx, top - b.ant]);
+            }
+            if (b.tank >= 0) {
+                const tx = b.x + b.tank;
+                ctx.fillStyle = rgb(shade([110, 80, 58]));
+                ctx.fillRect(tx, top - 3, 3, 2);
+                ctx.fillStyle = rgb(shade([70, 52, 40]));
+                ctx.fillRect(tx, top - 4, 3, 1);
+                ctx.fillRect(tx, top - 1, 1, 1);
+                ctx.fillRect(tx + 2, top - 1, 1, 1);
+                roofs.push([tx, top - 4, 3]);
+            }
+            if (b.ac >= 0) {
+                ctx.fillStyle = rgb(shade([132, 136, 142]));
+                ctx.fillRect(b.x + b.ac, top - 1, 2, 1);
+            }
+            if (snowy) {
+                ctx.fillStyle = snowC;
+                for (const [rx, ry, rw] of roofs) ctx.fillRect(rx, ry, rw, 1);
+            }
+        }
+        // Aviation lights: red blinks at night, a faint white strobe by day.
+        for (const [x, y] of beacons) {
+            const blink = Math.sin(time2 * 2.5 + x * 0.7) > 0.3;
+            if (!blink) continue;
+            ctx.fillStyle = nightOn > 0.2 ? "rgb(255,70,70)" : `rgba(255,255,255,${(0.7 * dayOn).toFixed(2)})`;
+            ctx.fillRect(x, y, 1, 1);
+        }
+
+        drawStreet(env, shade, nightOn, ground);
+    }
+
+    /** Sidewalk, road, street lamps and traffic in front of the towers. */
+    function drawStreet(env, shade, nightOn, ground) {
+        const roadY = ground + 2;
+        const n = H - roadY;
+        ctx.fillStyle = rgb(shade([156, 154, 148]));
+        ctx.fillRect(0, ground, W, 1);
+        ctx.fillStyle = rgb(shade([112, 110, 108]));
+        ctx.fillRect(0, ground + 1, W, 1);
+        if (n > 0) {
+            ctx.fillStyle = rgb(shade([58, 60, 66]));
+            ctx.fillRect(0, roadY, W, n);
+        }
+        const twoLanes = n >= 5;
+        const laneY = (lane) => (twoLanes ? roadY + (lane ? 3 : 0) : roadY);
+        if (twoLanes) {
+            ctx.fillStyle = rgb(shade([214, 200, 140]));
+            for (let x = 1; x < W; x += 6) ctx.fillRect(x, roadY + 2, 3, 1);
+        }
+        const wet = clamp(cur.rain * 2 + (data && data.recentRain ? 0.55 : 0), 0, 1);
+
+        // Lamps: pole, arm, and at night a cone of light and a pool on the pavement.
+        const lampH = Math.max(4, Math.round(H * 0.08));
+        const pole = rgb(shade([60, 64, 72]));
+        for (const x of lamps) {
+            const top = ground - lampH;
+            ctx.fillStyle = pole;
+            ctx.fillRect(x, top, 1, lampH);
+            ctx.fillRect(x + 1, top, 1, 1);
+            if (nightOn > 0.1) {
+                ctx.fillStyle = rgba([255, 214, 140], nightOn);
+                ctx.fillRect(x + 1, top, 1, 1);
+                ctx.fillStyle = rgba([255, 214, 140], nightOn * 0.04);
+                for (let k = 1; k < lampH; k++) ctx.fillRect(x + 1 - (k >> 1), top + k, 1 + (k >> 1) * 2, 1);
+                ctx.fillStyle = rgba([255, 214, 140], nightOn * 0.35);
+                ctx.fillRect(x - 1, ground, 5, 1);
+                ctx.fillStyle = rgba([255, 214, 140], nightOn * 0.15);
+                ctx.fillRect(x - 2, ground + 1, 7, 1);
+                if (wet > 0.1 && n > 0) {
+                    ctx.fillStyle = rgba([255, 214, 140], nightOn * wet * 0.3);
+                    ctx.fillRect(x + 1, roadY, 1, n);
                 }
             }
-            if (nightOn > 0.05) {
-                for (const w of b.wins) {
-                    if (!w.lit) continue;
-                    const flick = 0.8 + 0.2 * Math.sin(time * 0.5 + w.ph);
-                    ctx.fillStyle = w.warm
-                        ? rgba([255, 224, 132], nightOn * flick)
-                        : rgba([170, 218, 255], nightOn * 0.85 * flick);
-                    ctx.fillRect(b.x + w.wx, top + w.wy, 1, 1);
+        }
+
+        // Traffic: two lanes, left-bound on top; headlights and tail-lights at night.
+        if (n < 2) return;
+        const span = W + 16;
+        for (const c of cars) {
+            if (!twoLanes && c.lane) continue;
+            const x = Math.round((((c.x0 + c.v * time) % span) + span) % span) - 8;
+            const y = laneY(c.lane);
+            const dir = c.v > 0 ? 1 : -1;
+            const bodyC = shade(c.col, nightOn > 0.5 ? 0.8 : 1);
+            ctx.fillStyle = rgb(bodyC);
+            ctx.fillRect(x, y + 1, c.len, 1);
+            ctx.fillRect(x + 1, y, c.len - 2, 1);
+            ctx.fillStyle = rgb(mix(env.skyBot, bodyC, 0.3));
+            ctx.fillRect(dir > 0 ? x + c.len - 2 : x + 1, y, 1, 1);
+            if (nightOn > 0.15) {
+                const front = dir > 0 ? x + c.len - 1 : x;
+                const back = dir > 0 ? x : x + c.len - 1;
+                ctx.fillStyle = rgba([255, 246, 210], nightOn);
+                ctx.fillRect(front, y + 1, 1, 1);
+                ctx.fillStyle = rgba([255, 240, 190], nightOn * 0.22);
+                ctx.fillRect(dir > 0 ? front + 1 : front - 4, y + 1, 4, 1);
+                ctx.fillStyle = rgba([255, 50, 40], nightOn * 0.9);
+                ctx.fillRect(back, y + 1, 1, 1);
+                if (wet > 0.1 && y + 2 < H) {
+                    ctx.fillStyle = rgba([255, 240, 190], nightOn * wet * 0.25);
+                    ctx.fillRect(front, y + 2, 1, 1);
                 }
             }
         }
@@ -1351,6 +1602,8 @@
         if (birds.some((b) => Math.hypot(b.x - x, b.y - y) < 5)) { scareBirds(x, y, 12); return; }
         const t = treeAt(x, y);
         if (t) { shakeTree(t); return; }
+        const bld = buildingAt(x, y);
+        if (bld) { bld.flip = !bld.flip; return; }
         if (lastSun && Math.abs(x - lastSun.x) <= lastSun.r + 1 && Math.abs(y - lastSun.y) <= lastSun.r + 1) {
             sparkle(lastSun.x, lastSun.y, [[255, 230, 120], [255, 250, 210], [255, 190, 80]], 18);
             return;
@@ -1672,7 +1925,7 @@
         }
 
         // Stars
-        const starA = pal.star * (1 - cur.cloud * 0.95) * (1 - cur.fog);
+        const starA = pal.star * (1 - cur.cloud * 0.95) * (1 - cur.fog) * (currentBiome() === "city" ? 0.45 : 1);
         if (starA > 0.02) {
             for (const s of stars) {
                 const a = starA * s.b * (0.55 + 0.45 * Math.sin(time * 2 + s.ph));
@@ -1730,7 +1983,7 @@
         renderTerrain(env);
         ctx.drawImage(tCanvas, 0, 0);
         const biome = currentBiome();
-        if (biome === "city") drawCity(env);
+        if (biome === "city") drawCity(env, sun);
         else if (biome === "desert") drawCacti(env);
         else {
             drawTrees(env);

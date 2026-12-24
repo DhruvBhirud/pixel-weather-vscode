@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.5.4",
+  "version": "1.5.5",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
