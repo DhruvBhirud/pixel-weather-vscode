@@ -334,6 +334,60 @@ body {
     filter: drop-shadow(0 0 3px rgba(255, 216, 74, 0.9));
 }
 
+/* Fight HUD languages (pixelWeather.pets.fightLanguage): Tiro Devanagari, one cut per
+   language for its own letter forms. Subset to Devanagari and basic Latin; SIL OFL 1.1,
+   see media/fonts/OFL.txt. */
+@font-face {
+    font-family: "Tiro Devanagari Hindi";
+    src: url("fonts/TiroDevanagariHindi-subset.woff2") format("woff2");
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Tiro Devanagari Marathi";
+    src: url("fonts/TiroDevanagariMarathi-subset.woff2") format("woff2");
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "Tiro Devanagari Sanskrit";
+    src: url("fonts/TiroDevanagariSanskrit-subset.woff2") format("woff2");
+    font-display: swap;
+}
+
+.lang-hindi .fight-banner,
+.lang-hindi .fight-wait,
+.pet-float.lang-hindi {
+    font-family: "Tiro Devanagari Hindi", "Nirmala UI", "Mangal", serif;
+}
+
+.lang-marathi .fight-banner,
+.lang-marathi .fight-wait,
+.pet-float.lang-marathi {
+    font-family: "Tiro Devanagari Marathi", "Nirmala UI", "Mangal", serif;
+}
+
+.lang-sanskrit .fight-banner,
+.lang-sanskrit .fight-wait,
+.pet-float.lang-sanskrit {
+    font-family: "Tiro Devanagari Sanskrit", "Nirmala UI", "Mangal", serif;
+}
+
+/* Devanagari needs room for the matras above and below, and no letter spacing (it would
+   break the headline that joins the letters). */
+.fight-hud:not(.lang-english) .fight-banner {
+    letter-spacing: 0;
+    line-height: 1.5;
+}
+
+.fight-hud:not(.lang-english) .fight-wait {
+    font-size: 12px;
+}
+
+.pet-float:not(.lang-english) {
+    font-size: 11px;
+}
+
 /* Fight overlay: letterbox bars, flash, round banners and the wait countdown. */
 .fight-hud {
     position: absolute;
@@ -437,6 +491,26 @@ body {
     cursor: pointer;
     color: var(--vscode-button-foreground, #fff);
     background: var(--vscode-button-background, #0e639c);
+}
+
+/* Small language switch in the corner of the fight HUD. */
+.fight-lang {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    padding: 0 4px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 3px;
+    background: rgba(0, 0, 0, 0.5);
+    color: #fff;
+    font: 10px "Tiro Devanagari Hindi", "Nirmala UI", var(--vscode-editor-font-family, monospace);
+    cursor: pointer;
+    pointer-events: auto;
+    opacity: 0.6;
+}
+
+.fight-lang:hover {
+    opacity: 1;
 }
 
 .fight-skip:hover {

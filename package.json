@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.5.3",
+  "version": "1.5.4",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -128,6 +128,11 @@
       {
         "command": "pixelWeather.toggleFight",
         "title": "Toggle Pet Fight Mode",
+        "category": "Pixel Weather"
+      },
+      {
+        "command": "pixelWeather.fightLanguage",
+        "title": "Fight Language…",
         "category": "Pixel Weather"
       },
       {
@@ -257,6 +262,11 @@
           "command": "pixelWeather.toggleFight",
           "when": "view == pixelWeather.scene",
           "group": "pets@4"
+        },
+        {
+          "command": "pixelWeather.fightLanguage",
+          "when": "view == pixelWeather.scene",
+          "group": "pets@5"
         }
       ]
     },
@@ -494,6 +504,23 @@
           "minimum": 0,
           "maximum": 600,
           "markdownDescription": "Fight mode: seconds to wait after a round before the knocked-out pets get back up. A **Skip** button on the countdown starts the next round at once."
+        },
+        "pixelWeather.pets.fightLanguage": {
+          "type": "string",
+          "enum": [
+            "english",
+            "hindi",
+            "marathi",
+            "sanskrit"
+          ],
+          "enumDescriptions": [
+            "ROUND 1, FIGHT!, K.O.!",
+            "Hindi spelling: राउंड १, फाइट!, के.ओ.!",
+            "Marathi spelling: राऊंड १, फाईट!, के.ओ.!",
+            "Sanskrit spelling: राउण्ड् १, फाइट्!, के.ओ.!"
+          ],
+          "default": "english",
+          "markdownDescription": "Fight mode: script and font of the fight HUD (banners, countdown, damage words). `hindi`, `marathi` and `sanskrit` write the English words in Devanagari, Hinglish style (`K.O.` becomes `के.ओ.`), in that language's spelling, with Devanagari digits and the matching Tiro Devanagari font. Pet and move names are not changed."
         },
         "pixelWeather.pets.size": {
           "type": "number",

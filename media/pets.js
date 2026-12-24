@@ -25,7 +25,7 @@
     const cap = (s) => s.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
 
     let pets = [];
-    let cfg = { enabled: false, list: [], altColors: false, size: 1, fight: false, respawn: 15 };
+    let cfg = { enabled: false, list: [], altColors: false, size: 1, fight: false, respawn: 15, lang: "english" };
     let cfgKey = "";
     let lastH = 0;
     let engine = null; // the fight engine, made on first use
@@ -43,8 +43,9 @@
         cfg = {
             enabled: !!c.enabled, list: c.list || [], altColors: !!c.altColors, size: c.size || 1, fight: !!c.fight,
             respawn: Number.isFinite(c.respawnSeconds) ? c.respawnSeconds : 15,
+            lang: c.fightLanguage || "english",
         };
-        if (engine) engine.configure({ respawn: cfg.respawn });
+        if (engine) engine.configure({ respawn: cfg.respawn, lang: cfg.lang });
         if (!cfg.fight) stopFight();
         const key = JSON.stringify([cfg.enabled, cfg.list.map((p) => p.localSrc || p.mascot || p.id), cfg.altColors, cfg.size]);
         if (key === cfgKey) return;
@@ -616,14 +617,26 @@
         hud.skip = document.createElement("button");
         hud.skip.className = "fight-skip";
         hud.skip.type = "button";
-        hud.skip.textContent = "Skip ⏭";
-        hud.skip.title = "Start the next round now";
+        hud.skipLang = "";
         hud.skip.addEventListener("click", (e) => {
             e.stopPropagation();
             if (engine) engine.skip();
         });
         hud.skip.addEventListener("pointerdown", (e) => e.stopPropagation());
         hud.wait.appendChild(hud.skip);
+        // Language switch: opens the same picker as the view menu's "Fight Language…".
+        hud.lang = document.createElement("button");
+        hud.lang.className = "fight-lang";
+        hud.lang.type = "button";
+        hud.lang.textContent = "अ/A";
+        hud.lang.title = "Fight language";
+        hud.lang.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const S = scene();
+            if (S && S.post) S.post({ type: "fightLanguage" });
+        });
+        hud.lang.addEventListener("pointerdown", (e) => e.stopPropagation());
+        root.appendChild(hud.lang);
         return hud;
     }
 
@@ -631,6 +644,13 @@
         const h = ensureHud();
         h.root.style.display = "block";
         const st = engine.hud();
+        // The overlay takes the HUD language's font (Tiro Devanagari for Hindi, Marathi, Sanskrit).
+        if (h.skipLang !== st.lang) {
+            h.skipLang = st.lang;
+            h.root.className = `fight-hud lang-${st.lang}`;
+            h.skip.textContent = `${engine.text("skip")} ⏭`;
+            h.skip.title = engine.text("skipTitle");
+        }
         const bar = Math.round(Math.min(H * PS * 0.1, 22) * engine.letterbox());
         h.barTop.style.height = bar + "px";
         h.barBottom.style.height = bar + "px";
@@ -651,7 +671,7 @@
         }
         if (engine.phase() === "respawn" && st.countdown != null) {
             h.wait.style.display = "flex";
-            h.waitText.textContent = `Next round in ${st.countdown}s`;
+            h.waitText.textContent = engine.text("next", { n: st.countdown });
         } else {
             h.wait.style.display = "none";
         }
@@ -665,7 +685,7 @@
             let el = floatEls.get(f.id);
             if (!el) {
                 el = document.createElement("div");
-                el.className = f.big ? "pet-float big" : "pet-float";
+                el.className = `pet-float lang-${engine.hud().lang}${f.big ? " big" : ""}`;
                 el.textContent = f.text;
                 el.style.color = f.color;
                 layer.appendChild(el);
@@ -691,7 +711,7 @@
                 jump,
                 say,
             });
-            engine.configure({ respawn: cfg.respawn });
+            engine.configure({ respawn: cfg.respawn, lang: cfg.lang });
         }
         return engine;
     }

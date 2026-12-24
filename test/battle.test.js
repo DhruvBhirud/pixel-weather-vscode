@@ -195,3 +195,37 @@ test("fewer than two pets ends the fight and clears it", () => {
     assert.equal(a.pets[0].bt, null);
     assert.equal(a.eng.phase(), "intro");
 });
+
+test("fight HUD wording: English by default, English words in Devanagari for the other three", () => {
+    assert.deepEqual(B.LANGS, ["english", "hindi", "marathi", "sanskrit"]);
+    const keys = Object.keys(B.STRINGS.english);
+    for (const lang of B.LANGS) {
+        assert.deepEqual(Object.keys(B.STRINGS[lang]).sort(), keys.slice().sort(), `${lang} has every phrase`);
+        if (lang === "english") continue;
+        for (const k of keys) assert.match(B.STRINGS[lang][k], /[\u0900-\u097F]/, `${lang}.${k} is in Devanagari`);
+    }
+    assert.equal(B.phrase("english", "round", { n: 3 }), "ROUND 3");
+    for (const lang of ["hindi", "marathi", "sanskrit"]) assert.equal(B.phrase(lang, "ko"), "के.ओ.!", "K.O. stays two letters");
+    assert.equal(B.phrase("hindi", "round", { n: 12 }), "राउंड १२");
+    assert.equal(B.phrase("hindi", "fight"), "फाइट!");
+    assert.equal(B.phrase("marathi", "wins", { name: "Pikachu" }), "Pikachu विन्स!");
+    assert.equal(B.phrase("marathi", "superEff"), "सुपर इफेक्टिव्ह!");
+    assert.equal(B.phrase("sanskrit", "next", { n: 15 }), "नेक्स्ट् राउण्ड् इन् १५ सेकण्ड्स्");
+    assert.equal(B.phrase("klingon", "fight"), "FIGHT!", "unknown language falls back to English");
+    assert.equal(B.digits("english", -42), "-42");
+    assert.equal(B.digits("marathi", 1907), "१९०७");
+});
+
+test("the engine speaks the configured language", () => {
+    const a = arena(5);
+    a.eng.configure({ lang: "marathi" });
+    a.eng.reset(a.pets);
+    a.eng.tick(0.01, a.pets, calm);
+    assert.equal(a.eng.hud().banner, "राऊंड १");
+    assert.equal(a.eng.hud().lang, "marathi");
+    assert.equal(a.eng.text("skip"), "स्किप");
+    run(a, 1.6);
+    assert.equal(a.eng.hud().banner, "फाईट!");
+    a.eng.configure({ lang: "nope" });
+    assert.equal(a.eng.text("skip"), "Skip");
+});

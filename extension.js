@@ -321,6 +321,7 @@ class WeatherProvider {
             else if (msg.type === "refresh") this.refresh(true);
             else if (msg.type === "setLocation") vscode.commands.executeCommand("pixelWeather.switchLocation");
             else if (msg.type === "savedPng") this.savePngDataUrl(msg.dataUrl);
+            else if (msg.type === "fightLanguage") vscode.commands.executeCommand("pixelWeather.fightLanguage");
         });
         view.onDidChangeVisibility(() => {
             if (view.visible) {
@@ -535,6 +536,7 @@ class WeatherProvider {
             size: cfg.get("pets.size", 1),
             fight: cfg.get("pets.fight", false),
             respawnSeconds: cfg.get("pets.respawnSeconds", 15),
+            fightLanguage: cfg.get("pets.fightLanguage", "english"),
         };
     }
 
@@ -608,7 +610,7 @@ class WeatherProvider {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data: https://raw.githubusercontent.com; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${webview.cspSource} data: https://raw.githubusercontent.com; style-src ${webview.cspSource}; font-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="stylesheet" href="${src("scene.css")}">
 <title>Pixel Weather</title>
@@ -844,6 +846,23 @@ function activate(context) {
         await cfg.update("pets.fight", on, vscode.ConfigurationTarget.Global);
         if (on && petNames().length < 2) {
             vscode.window.showInformationMessage("Pixel Weather: fight mode is on. Add at least two pets to see a battle.");
+        }
+    });
+
+    reg("pixelWeather.fightLanguage", async () => {
+        const cfg = provider.cfg();
+        const current = cfg.get("pets.fightLanguage", "english");
+        const items = [
+            { label: "English", value: "english", description: "ROUND 1 · FIGHT! · K.O.!" },
+            { label: "हिन्दी  Hindi", value: "hindi", description: "राउंड १ · फाइट! · के.ओ.!" },
+            { label: "मराठी  Marathi", value: "marathi", description: "राऊंड १ · फाईट! · के.ओ.!" },
+            { label: "संस्कृत  Sanskrit", value: "sanskrit", description: "राउण्ड् १ · फाइट्! · के.ओ.!" },
+        ].map((it) => ({ ...it, label: `${it.value === current ? "$(check) " : "$(blank) "}${it.label}` }));
+        const pick = await vscode.window.showQuickPick(items, { title: "Fight HUD language", placeHolder: "Banners, countdown and damage words" });
+        if (!pick || pick.value === current) return;
+        await cfg.update("pets.fightLanguage", pick.value, vscode.ConfigurationTarget.Global);
+        if (!cfg.get("pets.fight", false)) {
+            vscode.window.showInformationMessage("Pixel Weather: fight language saved. Turn on fight mode to see it.");
         }
     });
 

@@ -25,6 +25,10 @@ INCLUDE = [
     "media/battle.js",
     "media/audio.js",
     "media/scene.css",
+    "media/fonts/TiroDevanagariHindi-subset.woff2",
+    "media/fonts/TiroDevanagariMarathi-subset.woff2",
+    "media/fonts/TiroDevanagariSanskrit-subset.woff2",
+    "media/fonts/OFL.txt",
     "media/activity.svg",
     "media/icon.png",
 ]
@@ -36,6 +40,7 @@ TYPES = {
     ".txt": "text/plain",
     ".png": "image/png",
     ".svg": "image/svg+xml",
+    ".woff2": "font/woff2",
     ".vsixmanifest": "text/xml",
 }
 

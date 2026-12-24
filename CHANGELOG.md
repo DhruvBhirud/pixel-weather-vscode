@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.4
+
+- Fight HUD in Devanagari, Hinglish style (`pixelWeather.pets.fightLanguage`, default
+  English): the English words of the round banners, "FIGHT!", "K.O.", the winner, damage
+  words, the countdown and the Skip button, spelled out in Hindi, Marathi or Sanskrit
+  orthography (राउंड / राऊंड / राउण्ड्) with Devanagari digits. Each option uses its own
+  bundled Tiro Devanagari font (Hindi, Marathi or Sanskrit cut), loaded only when selected.
+  Switch it with the **अ/A** button on the fight HUD or **Fight Language…** in the view menu.
+
 ## 1.5.3
 
 - Fight mode is now cinematic. Each round has an intro with letterbox bars ("ROUND 1",

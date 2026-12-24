@@ -2313,6 +2313,7 @@
     // Small API for pets.js (the pets live in DOM elements on top).
     window.PW_SCENE = {
         size: () => ({ W, H, PS }),
+        post: (msg) => vscode.postMessage(msg), // the one VS Code API handle, shared with pets.js
         groundAt: (x) => surfaceAt(x), // art-pixel y of the ground surface
         env: () => ({
             night: lastEnv ? lastEnv.star > 0.6 : false,

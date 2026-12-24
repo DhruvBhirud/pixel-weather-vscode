@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.3-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.4-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -202,6 +202,22 @@ they battle:
   confetti. Knocked-out pets stay down until the next round.
 - **Respawn countdown**: after each round a "Next round in 15s" bar appears with a **Skip**
   button. Change the wait with `pixelWeather.pets.respawnSeconds` (0 to 600).
+- **HUD language**: switch it with the **अ/A** button in the corner of the fight, **Fight
+  Language…** in the view's `…` menu, or `pixelWeather.pets.fightLanguage`. It writes the banners, countdown and
+  damage words in Devanagari, Hinglish style: the English words, spelled out in Hindi,
+  Marathi or Sanskrit orthography, with Devanagari digits and the matching Tiro Devanagari
+  font (bundled, works offline):
+
+  | | English | हिन्दी | मराठी | संस्कृतम् |
+  | --- | --- | --- | --- | --- |
+  | Round | ROUND 1 | राउंड १ | राऊंड १ | राउण्ड् १ |
+  | Start | FIGHT! | फाइट! | फाईट! | फाइट्! |
+  | Knockout | K.O.! | के.ओ.! | के.ओ.! | के.ओ.! |
+  | Winner | Claude wins! | Claude विन्स! | Claude विन्स! | Claude विन्स्! |
+  | Super effective | Super effective! | सुपर इफेक्टिव! | सुपर इफेक्टिव्ह! | सुपर् इफेक्टिव्! |
+  | Skip | Skip | स्किप | स्किप | स्किप् |
+
+  Pet and move names are not changed.
 - Drag a pet out of the fight to save it.
 
 ### AI mascots
@@ -254,6 +270,7 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 | `pixelWeather.pets.enabled` | `false` | Show anime pets in the scene |
 | `pixelWeather.pets.fight` | `false` | Fight mode: pets battle with HP bars, moves and weapons |
 | `pixelWeather.pets.respawnSeconds` | `15` | Fight mode: wait before the next round (a Skip button starts it at once) |
+| `pixelWeather.pets.fightLanguage` | `english` | Fight HUD language: `english`, `hindi`, `marathi`, or `sanskrit` |
 | `pixelWeather.pets.names` | `["25"]` | Up to 6 pet names or numbers |
 | `pixelWeather.pets.altColors` | `false` | Use alternate color variants |
 | `pixelWeather.pets.size` | `1` | Sprite scale (0.5–3) |
@@ -305,3 +322,7 @@ Hugging Face, Le Chat, Grok, Clippy and Perplexity are trademarks of their respe
 Mistral AI, xAI and Perplexity AI).
 
 This extension is not affiliated with or endorsed by any of them.
+
+The fight HUD's Devanagari fonts are subsets of Tiro Devanagari Hindi, Marathi and Sanskrit
+by Tiro Typeworks (The Indigo Project Authors), licensed under the SIL Open Font License 1.1
+(`media/fonts/OFL.txt`).

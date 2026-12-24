@@ -276,6 +276,58 @@
         return { miss: false, dmg, eff, boost, crit };
     }
 
+    // ---------- fight HUD wording ----------
+    // English by default. The Hindi, Marathi and Sanskrit options keep the English words but
+    // write them in Devanagari, the way Hinglish is typed ("K.O." -> "के.ओ.", "FIGHT!" ->
+    // "फाइट!"), with Devanagari digits (pixelWeather.pets.fightLanguage). Each follows its
+    // own spelling habits: Marathi long vowels and व्ह for "v" (राऊंड, इफेक्टिव्ह), and
+    // Sanskrit-style halant endings and class nasals (राउण्ड्, फाइट्). Pet and move names
+    // stay as they are.
+    const LANGS = ["english", "hindi", "marathi", "sanskrit"];
+    const STRINGS = {
+        english: {
+            round: "ROUND {n}", roundSub: "Round {n}", fight: "FIGHT!", ko: "K.O.!", down: "{name} is down!",
+            wins: "{name} wins!", draw: "Draw!", miss: "Miss", dodge: "Dodge!", crit: "Critical!",
+            superEff: "Super effective!", notEff: "Not very effective", next: "Next round in {n}s",
+            skip: "Skip", skipTitle: "Start the next round now",
+        },
+        hindi: {
+            round: "राउंड {n}", roundSub: "राउंड {n}", fight: "फाइट!", ko: "के.ओ.!", down: "{name} इज़ डाउन!",
+            wins: "{name} विन्स!", draw: "ड्रॉ!", miss: "मिस", dodge: "डॉज!", crit: "क्रिटिकल!",
+            superEff: "सुपर इफेक्टिव!", notEff: "नॉट वेरी इफेक्टिव", next: "नेक्स्ट राउंड इन {n} सेकंड्स",
+            skip: "स्किप", skipTitle: "स्टार्ट द नेक्स्ट राउंड नाउ",
+        },
+        marathi: {
+            round: "राऊंड {n}", roundSub: "राऊंड {n}", fight: "फाईट!", ko: "के.ओ.!", down: "{name} इज डाऊन!",
+            wins: "{name} विन्स!", draw: "ड्रॉ!", miss: "मिस", dodge: "डॉज!", crit: "क्रिटिकल!",
+            superEff: "सुपर इफेक्टिव्ह!", notEff: "नॉट व्हेरी इफेक्टिव्ह", next: "नेक्स्ट राऊंड इन {n} सेकंड्स",
+            skip: "स्किप", skipTitle: "स्टार्ट द नेक्स्ट राऊंड नाऊ",
+        },
+        sanskrit: {
+            round: "राउण्ड् {n}", roundSub: "राउण्ड् {n}", fight: "फाइट्!", ko: "के.ओ.!", down: "{name} इज् डाउन्!",
+            wins: "{name} विन्स्!", draw: "ड्रॉ!", miss: "मिस्", dodge: "डॉज्!", crit: "क्रिटिकल्!",
+            superEff: "सुपर् इफेक्टिव्!", notEff: "नॉट् वेरी इफेक्टिव्", next: "नेक्स्ट् राउण्ड् इन् {n} सेकण्ड्स्",
+            skip: "स्किप्", skipTitle: "स्टार्ट् द नेक्स्ट् राउण्ड् नाउ",
+        },
+    };
+
+    /** Write a number in the language's digits (Devanagari ०-९ for the Indian languages). */
+    function digits(lang, n) {
+        const str = String(n);
+        if (!lang || lang === "english" || !STRINGS[lang]) return str;
+        return str.replace(/[0-9]/g, (d) => String.fromCharCode(0x0966 + Number(d)));
+    }
+
+    /** A HUD phrase in `lang` (English when unknown), with {name} and {n} filled in. */
+    function phrase(lang, key, vars) {
+        const table = STRINGS[lang] || STRINGS.english;
+        const text = table[key] || STRINGS.english[key] || key;
+        return text.replace(/\{(\w+)\}/g, (_, k) => {
+            const v = vars && vars[k] != null ? vars[k] : "";
+            return k === "n" ? digits(lang, v) : String(v);
+        });
+    }
+
     // ---------- engine ----------
     // The engine is a small film director. Each round runs:
     //   intro (letterbox, "ROUND n", "FIGHT!") -> fight -> finish (slow motion after the
@@ -325,7 +377,9 @@
         let letterTarget = 1;
         let floatId = 0;
         let fightShown = false;
-        const hud = { banner: "", sub: "", kind: "", bannerT: 0, bannerLife: 1, countdown: null };
+        let lang = "english";
+        const hud = { banner: "", sub: "", kind: "", bannerT: 0, bannerLife: 1, countdown: null, lang };
+        const T = (key, vars) => phrase(lang, key, vars);
         const rand = (a, b) => a + Math.random() * (b - a);
         const name = (p) => (api.name ? api.name(p) : (p.m && p.m.name) || "?");
 
@@ -350,7 +404,7 @@
             fightShown = false;
             letterTarget = 1;
             hud.countdown = null;
-            banner(`ROUND ${round}`, "round", 1.3);
+            banner(T("round", { n: round }), "round", 1.3);
         }
 
         function reset(list) {
@@ -371,6 +425,7 @@
 
         function configure(o) {
             if (o && Number.isFinite(o.respawn)) respawnDelay = clamp(o.respawn, 0, 600);
+            if (o && o.lang) hud.lang = lang = LANGS.includes(o.lang) ? o.lang : "english";
         }
 
         /** Skip the wait between rounds (the countdown's button). */
@@ -396,12 +451,12 @@
             if (Math.random() < dodgeChance(att.bt, tgt.bt)) {
                 api.jump(tgt, 90);
                 tgt.bt.kb = dir * 45;
-                float(tgt, "Dodge!", "#9BD7FF");
+                float(tgt, T("dodge"), "#9BD7FF");
                 return;
             }
             const r = damage(att.bt, tgt.bt, move, env);
             if (r.miss) {
-                float(tgt, "Miss", "#DDDDDD");
+                float(tgt, T("miss"), "#DDDDDD");
                 return;
             }
             tgt.bt.hp = Math.max(0, tgt.bt.hp - r.dmg);
@@ -409,10 +464,10 @@
             const heavy = r.dmg >= tgt.bt.max * 0.15 || r.crit || move.super;
             tgt.bt.kb = dir * clamp(40 + r.dmg * 2, 40, heavy ? 170 : 110);
             if (heavy) api.jump(tgt, 60 + Math.min(90, r.dmg * 2));
-            float(tgt, `-${r.dmg}`, r.crit ? "#FFB020" : "#FF5A5A", r.crit || move.super);
-            if (r.crit) float(tgt, "Critical!", "#FFB020");
-            if (r.eff > 1) float(tgt, "Super effective!", "#FFD84A");
-            else if (r.eff < 1) float(tgt, "Not very effective", "#B0B0B0");
+            float(tgt, `-${digits(lang, r.dmg)}`, r.crit ? "#FFB020" : "#FF5A5A", r.crit || move.super);
+            if (r.crit) float(tgt, T("crit"), "#FFB020");
+            if (r.eff > 1) float(tgt, T("superEff"), "#FFD84A");
+            else if (r.eff < 1) float(tgt, T("notEff"), "#B0B0B0");
             effects.push({ kind: "burst", x: c.x, y: c.y, color: move.color || "#FFFFFF", t: 0, life: 0.3 });
             effects.push({ kind: "ring", x: c.x, y: c.y, color: "#FFFFFF", t: 0, life: heavy ? 0.35 : 0.2, r: heavy ? 8 : 5 });
             hitStop = Math.max(hitStop, 0.05 + (r.eff > 1 ? 0.04 : 0) + (r.crit ? 0.07 : 0) + (move.super ? 0.1 : 0));
@@ -435,10 +490,10 @@
                 flash = 1;
                 shake = 0.7;
                 letterTarget = 1;
-                banner("K.O.!", "ko", TIMING.finish + 0.4);
+                banner(T("ko"), "ko", TIMING.finish + 0.4);
             } else {
                 hitStop = Math.max(hitStop, 0.2);
-                banner(`${name(tgt)} is down!`, "down", 1.4);
+                banner(T("down", { name: name(tgt) }), "down", 1.4);
             }
         }
 
@@ -640,7 +695,7 @@
                 for (const p of standing) { faceNearest(p, standing); if (!p.held) p.state = "idle"; }
                 if (!fightShown && phaseT <= 1) {
                     fightShown = true;
-                    banner("FIGHT!", "fight", 1.1);
+                    banner(T("fight"), "fight", 1.1);
                 }
                 if (phaseT <= 0) {
                     phase = "fight";
@@ -658,11 +713,11 @@
                         winner.bt.win = true;
                         api.jump(winner, 160);
                         api.say(winner, "🏆", 3);
-                        banner(`${name(winner)} wins!`, "win", TIMING.victory, `Round ${round}`);
+                        banner(T("wins", { name: name(winner) }), "win", TIMING.victory, T("roundSub", { n: round }));
                         const c = api.center(winner);
                         effects.push({ kind: "confetti", x: c.x, y: c.y - 6, t: 0, life: 2.6, parts: confetti() });
                     } else {
-                        banner("Draw!", "win", TIMING.victory);
+                        banner(T("draw"), "win", TIMING.victory);
                     }
                 }
                 return true;
@@ -909,6 +964,8 @@
             /** How fast fight time runs now: 0 during a freeze frame, slower in the finish. */
             speed: () => (hitStop > 0 ? 0 : timeScale),
             hud: () => hud,
+            /** A HUD phrase in the current language (for the webview's own labels). */
+            text: (key, vars) => T(key, vars),
             floats: () => floats,
         };
     }
@@ -916,6 +973,6 @@
     return {
         TYPE_MOVES, AGENTS, STRONG, WEAK,
         TIMING, fighterFor, maxHp, cooldown, effectiveness, weatherBoost, missChance, damage,
-        dodgeChance, windUp, createEngine,
+        dodgeChance, windUp, createEngine, LANGS, STRINGS, phrase, digits,
     };
 });
