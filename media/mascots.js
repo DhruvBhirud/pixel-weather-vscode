@@ -17,6 +17,7 @@
      * float: true for characters that hover instead of walking on legs.
      * halo: true for dark characters; a soft light edge keeps them visible against
      *   dark ground, buildings and night skies.
+     * group: "ai" (default) or "meme"; the Add a Pet menu lists each group on its own.
      */
     const MASCOTS = {
         // Clawd, the Claude Code pixel critter.
@@ -384,6 +385,321 @@
                 ],
             ],
         },
+
+        // ---------- Memes: original pixel takes on famous animal memes ----------
+        // Drawn from scratch here, not traced from any photo or video. `meme.act` is the
+        // signature move pets.js plays now and then (and on a tap); `meme.quips` are what
+        // it says, with `rain` lines used instead while it rains.
+
+        // A crying cat in a banana costume.
+        bananacat: {
+            label: "Banana Cat",
+            group: "meme",
+            meme: { act: "cry", quips: ["😭", "bananaaa…", "😿"], rain: ["😭😭", "😿"] },
+            palette: { s: "#5A3D22", y: "#F6D53B", Y: "#D9AE22", w: "#F2EEE6", k: "#1B1B1B", t: "#7FCBFF", m: "#B2475B" },
+            frames: [
+                [
+                    ".......ss.......",
+                    ".......yy.......",
+                    "......yyyy......",
+                    ".....yyyyyy.....",
+                    "....yyyyyyyy....",
+                    "...yyywwwwyyy...",
+                    "...yywwwwwwyy...",
+                    "..yywwwwwwwwyy..",
+                    "..yywkkwwkkwyy..",
+                    "..yywkkwwkkwyy..",
+                    "..yytwwmmwwtyy..",
+                    "..yytwmmmmwtyy..",
+                    "...yywwwwwwyy...",
+                    "...YyyyyyyyyY...",
+                    "....YyyyyyyY....",
+                    "....ww....ww....",
+                ],
+                [
+                    ".......ss.......",
+                    ".......yy.......",
+                    "......yyyy......",
+                    ".....yyyyyy.....",
+                    "....yyyyyyyy....",
+                    "...yyywwwwyyy...",
+                    "...yywwwwwwyy...",
+                    "..yywwwwwwwwyy..",
+                    "..yywkkwwkkwyy..",
+                    "..yywkkwwkkwyy..",
+                    "..yywwwmmwwwyy..",
+                    "..yytwmmmmwtyy..",
+                    "...ytwwwwwwty...",
+                    "...YyyyyyyyyY...",
+                    "....YyyyyyyY....",
+                    "...ww......ww...",
+                ],
+            ],
+        },
+        // A wide-eyed tabby that cannot believe what it just heard.
+        huhcat: {
+            label: "Huh Cat",
+            group: "meme",
+            meme: { act: "pop", quips: ["HUH?", "huh?!", "HUH"] },
+            palette: { g: "#A9A9A9", G: "#6E6E6E", w: "#EEEEEE", k: "#151515", i: "#B8D45A", p: "#E8A0AE" },
+            frames: [
+                [
+                    ".g..........g.",
+                    ".gg........gg.",
+                    ".gpgg.GG.ggpg.",
+                    ".ggggGggGgggg.",
+                    "gggggggggggggg",
+                    "ggiiiggggiiigg",
+                    "ggikiggggikigg",
+                    "ggiiiggggiiigg",
+                    "gggggwppwggggg",
+                    "ggggwwkkwwgggg",
+                    ".gggwwwwwwggg.",
+                    "..gggggggggg..",
+                    "..gGgggggggGg.",
+                    "..gggwwwwggg..",
+                    "..ww.gggg.ww..",
+                ],
+            ],
+        },
+        // A black and white loaf of a cat that spins to music.
+        spincat: {
+            label: "Spinning Cat",
+            group: "meme",
+            halo: true,
+            meme: { act: "spin", quips: ["♪", "♪♫", "♫"] },
+            palette: { k: "#1E1E22", w: "#F2F2F2", p: "#E8A0AE", e: "#D9E07A" },
+            frames: [
+                [
+                    ".k..........k.",
+                    ".kk........kk.",
+                    ".kpk......kpk.",
+                    ".kkkkkkkkkkkk.",
+                    "kkkkkkkkkkkkkk",
+                    "kkkekkkkkkekkk",
+                    "kkkkkwwwwkkkkk",
+                    "kkkkwwppwwkkkk",
+                    "kkkkwwwwwwkkkk",
+                    "kkkkkwwwwkkkkk",
+                    "kkkkkkwwkkkkkk",
+                    ".kwwkkkkkkwwk.",
+                ],
+            ],
+        },
+        // A white cat with grey patches that dances on the spot.
+        chipicat: {
+            label: "Chipi Cat",
+            group: "meme",
+            meme: { act: "hop", quips: ["chipi chipi ♪", "chapa chapa ♪", "♪♫"] },
+            palette: { w: "#F5F5F5", s: "#C9C9C9", G: "#8F8F8F", k: "#1B1B1B", p: "#F0A0B0" },
+            frames: [
+                [
+                    ".G..........w.",
+                    ".GG........ww.",
+                    ".GpG......wpw.",
+                    ".GGGGwwwwwwww.",
+                    "GGGGGwwwwwwwww",
+                    "GGkGGwwwwwkwww",
+                    "wwwwwwppwwwwww",
+                    "wwwwwwkkwwwwww",
+                    ".wwwwwwwwwwww.",
+                    "..ssssssssss..",
+                    "..wwwwwwwwww..",
+                    "..wwwwwwwwww..",
+                    "..ww......ww..",
+                ],
+                [
+                    ".G..........w.",
+                    ".GG........ww.",
+                    ".GpG......wpw.",
+                    ".GGGGwwwwwwww.",
+                    "GGGGGwwwwwwwww",
+                    "GGkGGwwwwwkwww",
+                    "wwwwwwppwwwwww",
+                    "wwwwwwkkwwwwww",
+                    "wwwwwwwwwwwwww",
+                    "w.ssssssssss.w",
+                    "..wwwwwwwwww..",
+                    "..wwwwwwwwww..",
+                    "...ww....ww...",
+                ],
+            ],
+        },
+        // A caracal with tall black ear tufts and a serious face.
+        floppa: {
+            label: "Floppa",
+            group: "meme",
+            meme: { act: "pop", quips: ["…", "*hiss*", "🍽️?"] },
+            palette: { t: "#C99A62", T: "#A97C48", k: "#1B1B1B", w: "#F1E6D6", p: "#C97A6A" },
+            frames: [
+                [
+                    ".k..........k.",
+                    ".k..........k.",
+                    ".tk........kt.",
+                    ".tt........tt.",
+                    ".ttt......ttt.",
+                    ".tttttttttttt.",
+                    "tttttttttttttt",
+                    "tttkkttttkkttt",
+                    "ttTktwwwwtkTtt",
+                    "tttTwwppwwTttt",
+                    "ttttwwwwwwtttt",
+                    ".ttttwwwwtttt.",
+                    "..tttttttttt..",
+                    "..tTttttttTt..",
+                    "..tttwwwwttt..",
+                    "..ww......ww..",
+                ],
+            ],
+        },
+        // A masked raccoon that spins to its favourite song.
+        raccoon: {
+            label: "Dancing Raccoon",
+            group: "meme",
+            meme: { act: "spin", quips: ["♪ Pedro ♪", "♪♫", "♫"] },
+            palette: { g: "#9C9CA4", G: "#6E6E78", w: "#EDEDED", k: "#1B1B1B", K: "#3A3A42" },
+            frames: [
+                [
+                    ".G........G...",
+                    ".GG......GG...",
+                    ".gggggggggg...",
+                    "gwwwggggwwwg..",
+                    "gKKKKggKKKKg.K",
+                    "gKwkKggKkwKgKK",
+                    "gKKKKwwKKKKggg",
+                    "ggwwwwwwwwggKK",
+                    ".gwwwkkwwwg.gg",
+                    "..gwwwwwwg.KK.",
+                    "..gggggggggg..",
+                    ".gGggggggggG..",
+                    ".gggwwwwggg...",
+                    ".ww......ww...",
+                ],
+            ],
+        },
+        // A golden hamster with big teary eyes, very sad, possibly playing the violin.
+        hamster: {
+            label: "Sad Hamster",
+            group: "meme",
+            meme: { act: "cry", quips: ["🎻", "🥺", "🥺🎻"], rain: ["🥺", "🎻"] },
+            palette: { o: "#E0A35A", w: "#FBF1E2", k: "#1B1B1B", e: "#FFFFFF", p: "#F2A7B2", t: "#7FCBFF" },
+            frames: [
+                [
+                    "..o........o..",
+                    ".opo......opo.",
+                    ".oooooooooooo.",
+                    "oooooooooooooo",
+                    "oooekooooekooo",
+                    "oookkoooookkoo",
+                    "ootwwwppwwwtoo",
+                    "owwwwwkkwwwwwo",
+                    ".wwwwwwwwwwww.",
+                    ".owwwwwwwwwwo.",
+                    "..oowwwwwwoo..",
+                    "...pp....pp...",
+                ],
+                [
+                    "..o........o..",
+                    ".opo......opo.",
+                    ".oooooooooooo.",
+                    "oooooooooooooo",
+                    "oooekooooekooo",
+                    "oookkoooookkoo",
+                    "oowwwwppwwwwoo",
+                    "owtwwwkkwwwtwo",
+                    ".wwwwwwwwwwww.",
+                    ".owwwwwwwwwwo.",
+                    "..oowwwwwwoo..",
+                    "...pp....pp...",
+                ],
+            ],
+        },
+        // A small, shiny baby pygmy hippo that bites first and asks later.
+        hippo: {
+            label: "Baby Hippo",
+            group: "meme",
+            meme: { act: "chomp", quips: ["chomp!", "💢", "CHOMP"], rain: ["💦", "chomp!"] },
+            palette: { h: "#8E8790", H: "#6E6770", p: "#E8A6A6", k: "#1B1B1B", w: "#FFFFFF", m: "#C2596A" },
+            frames: [
+                [
+                    "..hh......hh..",
+                    ".hhhhhhhhhhhh.",
+                    ".hkhwhhhhhhkh.",
+                    "hhhhhhhhhhhhhh",
+                    "hpphhhhhhhhpph",
+                    "hhhhkhhhhkhhhh",
+                    "hhwmmmmmmmmwhh",
+                    "hhmmmmmmmmmmhh",
+                    "hhhmmmmmmmmhhh",
+                    ".hhhhhhhhhhhh.",
+                    ".HhhhhhhhhhhH.",
+                    ".hh..hhhh..hh.",
+                ],
+                [
+                    "..hh......hh..",
+                    ".hhhhhhhhhhhh.",
+                    ".hkhwhhhhhhkh.",
+                    "hhhhhhhhhhhhhh",
+                    "hpphhhhhhhhpph",
+                    "hhhhkhhhhkhhhh",
+                    "hhhhhhhhhhhhhh",
+                    "hhhHHHHHHHHhhh",
+                    "hhhhhhhhhhhhhh",
+                    ".hhhhhhhhhhhh.",
+                    ".HhhhhhhhhhhH.",
+                    ".hh..hhhh..hh.",
+                ],
+            ],
+        },
+        // A shiba giving the side-eye. Such pixel.
+        shiba: {
+            label: "Shiba",
+            group: "meme",
+            meme: { act: "sideeye", quips: ["wow", "such weather", "very pixel", "much wow"], rain: ["much rain", "such wet", "wow"] },
+            palette: { o: "#D9933F", w: "#F6EBDD", k: "#1B1B1B", e: "#FFFFFF" },
+            frames: [
+                [
+                    ".o..........o.",
+                    ".oo........oo.",
+                    ".owo......owo.",
+                    ".oooooooooooo.",
+                    "oowoooooooowoo",
+                    "ookeooooookeoo",
+                    "oowwwwwwwwwwoo",
+                    "owwwwwkkwwwwwo",
+                    "owwwwwwwwwwwwo",
+                    ".wwwwwkkkwwww.",
+                    "..wwwwwwwwww..",
+                    "..oowwwwwwoo..",
+                    "..oowwwwwwoo..",
+                    "..oooooooooo..",
+                    "..ww......ww..",
+                ],
+            ],
+        },
+        // A capybara, unbothered, with an orange balanced on its head.
+        capybara: {
+            label: "Capybara",
+            group: "meme",
+            meme: { act: "chill", quips: ["😌", "chill 🍊", "…ok"], rain: ["♨️", "😌"] },
+            palette: { c: "#9A6B43", C: "#7A5233", k: "#1B1B1B", n: "#4A3020", o: "#F39A2B", O: "#D07A16", l: "#4FA04A" },
+            frames: [
+                [
+                    "....l...........",
+                    "...ooo..........",
+                    "..ooooo.........",
+                    "..oOOoo.........",
+                    ".cCcccccc.......",
+                    "ccccccccccccc...",
+                    "ckcccccccccccc..",
+                    "cccccccccccccccc",
+                    "ncccccccccccccc.",
+                    "ccccccccccccccc.",
+                    ".cCcc.....cCcc..",
+                    ".cc.c.....cc.c..",
+                ],
+            ],
+        },
     };
 
     // Other spellings people type, after normalising (lower case, spaces -> "-").
@@ -409,6 +725,25 @@
         xai: "grok",
         clippit: "clippy",
         pplx: "perplexity",
+        "banana-cat": "bananacat",
+        banana: "bananacat",
+        "huh-cat": "huhcat",
+        huh: "huhcat",
+        "spinning-cat": "spincat",
+        "spin-cat": "spincat",
+        maxwell: "spincat",
+        "chipi-cat": "chipicat",
+        "chipi-chipi": "chipicat",
+        "big-floppa": "floppa",
+        caracal: "floppa",
+        "dancing-raccoon": "raccoon",
+        pedro: "raccoon",
+        "sad-hamster": "hamster",
+        "baby-hippo": "hippo",
+        "pygmy-hippo": "hippo",
+        "moo-deng": "hippo",
+        doge: "shiba",
+        capy: "capybara",
     };
 
     /** The mascot key for what a user typed, or "" when it is not a built-in mascot. */
@@ -423,8 +758,15 @@
         return own(ALIASES, s) ? ALIASES[s] : "";
     }
 
-    function list() {
-        return Object.keys(MASCOTS).map((key) => ({ key, label: MASCOTS[key].label }));
+    function groupOf(key) {
+        return (MASCOTS[key] && MASCOTS[key].group) || "ai";
+    }
+
+    /** Every mascot, or only one group ("ai" or "meme"). */
+    function list(group) {
+        return Object.keys(MASCOTS)
+            .filter((key) => !group || groupOf(key) === group)
+            .map((key) => ({ key, label: MASCOTS[key].label, group: groupOf(key) }));
     }
 
     /** Both animation frames as grids of equal size (the second one generated if missing). */
@@ -476,5 +818,5 @@
         });
     }
 
-    return { MASCOTS, ALIASES, resolve, list, frames, toDataUrls };
+    return { MASCOTS, ALIASES, resolve, list, groupOf, frames, toDataUrls };
 });

@@ -158,6 +158,57 @@
             stats: { hp: 65, atk: 80, def: 60, spd: 85 },
             moves: [{ name: "Arrow Shot", fx: "arrow", power: 65, type: "flying", color: "#2BB3C2" }],
         },
+        // Memes fight with their own gimmicks; no weapon to hold.
+        bananacat: {
+            weapon: null, label: "banana peel", type: "grass",
+            stats: { hp: 70, atk: 70, def: 60, spd: 75 },
+            moves: [{ name: "Banana Peel", fx: "arc", power: 65, type: "grass", color: "#F6D53B" }],
+        },
+        huhcat: {
+            weapon: null, label: "HUH?! shout", type: "psychic",
+            stats: { hp: 65, atk: 80, def: 60, spd: 80 },
+            moves: [{ name: "HUH?!", fx: "wave", power: 70, type: "psychic", color: "#FFFFFF" }],
+        },
+        spincat: {
+            weapon: null, label: "spin attack", type: "normal",
+            stats: { hp: 75, atk: 75, def: 70, spd: 85 },
+            moves: [{ name: "Spin Attack", fx: "lunge", power: 65, melee: true, type: "normal" }],
+        },
+        chipicat: {
+            weapon: null, label: "dance of sparkles", type: "fairy",
+            stats: { hp: 65, atk: 75, def: 60, spd: 95 },
+            moves: [{ name: "Chipi Chipi", fx: "sparkles", power: 60, type: "fairy", color: "#FFE07A" }],
+        },
+        floppa: {
+            weapon: null, label: "pounce", type: "dark",
+            stats: { hp: 80, atk: 90, def: 65, spd: 75 },
+            moves: [{ name: "Floppa Pounce", fx: "slash", power: 75, melee: true, type: "dark", color: "#C99A62" }],
+        },
+        raccoon: {
+            weapon: null, label: "trash toss", type: "normal",
+            stats: { hp: 70, atk: 75, def: 65, spd: 85 },
+            moves: [{ name: "Trash Toss", fx: "arc", power: 65, type: "poison", color: "#8A8A90" }],
+        },
+        hamster: {
+            weapon: null, label: "sad violin", type: "normal",
+            stats: { hp: 60, atk: 70, def: 75, spd: 70 },
+            moves: [{ name: "Sad Violin", fx: "wave", power: 65, type: "psychic", color: "#C8A0FF" }],
+        },
+        hippo: {
+            weapon: null, label: "bite", type: "water",
+            stats: { hp: 95, atk: 85, def: 75, spd: 45 },
+            moves: [{ name: "Hippo Chomp", fx: "lunge", power: 80, melee: true, type: "water" }],
+        },
+        shiba: {
+            weapon: null, label: "much bark", type: "normal",
+            stats: { hp: 70, atk: 80, def: 65, spd: 80 },
+            moves: [{ name: "Such Bark", fx: "wave", power: 70, type: "normal", color: "#F6EBDD" }],
+        },
+        capybara: {
+            weapon: null, label: "wave of calm", type: "ground",
+            stats: { hp: 100, atk: 60, def: 90, spd: 40 },
+            moves: [{ name: "Chill Wave", fx: "stream", power: 65, type: "water", color: "#8FD0FF" }],
+        },
     };
 
     // Type matchups: attacking type -> defending types it hits hard / weakly.

@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -475,7 +475,7 @@
         "pixelWeather.pets.enabled": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Pets live in the scene: built-in pixel AI mascots (Claude, Gemini, Muse, ChatGPT, Copilot and more, drawn locally, work offline) or anime characters whose sprites load at runtime from a community sprite repository on GitHub."
+          "markdownDescription": "Pets live in the scene: built-in pixel AI mascots (Claude, Gemini, Muse, ChatGPT, Copilot and more) and memes (Banana Cat, Huh Cat, Spinning Cat and more), drawn locally and working offline, or anime characters whose sprites load at runtime from a community sprite repository on GitHub."
         },
         "pixelWeather.pets.names": {
           "type": "array",
@@ -486,7 +486,7 @@
           "default": [
             "25"
           ],
-          "markdownDescription": "Up to 6 pets: AI mascot names (`claude`, `gemini`, `muse`, `chatgpt`, `copilot`, `ollama`, `deepseek`, `huggingface`, `mistral`, `grok`, `clippy`, `perplexity`) or character names or numbers, e.g. `[\"claude\", \"gemini\", \"25\"]`. Or use **Pixel Weather: Add a Pet…**."
+          "markdownDescription": "Up to 6 pets: AI mascot names (`claude`, `gemini`, `muse`, `chatgpt`, `copilot`, `ollama`, `deepseek`, `huggingface`, `mistral`, `grok`, `clippy`, `perplexity`), meme names (`bananacat`, `huhcat`, `spincat`, `chipicat`, `floppa`, `raccoon`, `hamster`, `hippo`, `shiba`, `capybara`) or character names or numbers, e.g. `[\"claude\", \"gemini\", \"25\"]`. Or use **Pixel Weather: Add a Pet…**."
         },
         "pixelWeather.pets.altColors": {
           "type": "boolean",

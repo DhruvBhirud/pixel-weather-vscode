@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.5-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.6-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -130,6 +130,7 @@ Off by default. Enable with `pixelWeather.pets.enabled` or via the view title ba
 
 - `Pixel Weather: Add a Pet…` — first pick a category, then a name (up to 6 pets):
   - **AI agents**: the 12 built-in mascots, each with the weapon it fights with.
+  - **Memes**: 10 built-in pixel takes on famous animal memes, each with its own move.
   - **Anime characters**: the full list of 1,025 characters, searchable by name or number
     (`#25`), with an option to type a name. The list is cached for a month, so it also works
     offline once loaded.
@@ -190,6 +191,10 @@ they battle:
   | Copilot | hammer | | Grok | railgun |
   | Clippy | paperclip boomerang | | Perplexity | bow |
 
+- **Memes** fight with their own gimmicks: Banana Cat throws banana peels, Huh Cat shouts
+  "HUH?!", Spinning Cat spins into you, Chipi Cat dances up sparkles, Floppa pounces, the
+  Dancing Raccoon throws trash, Sad Hamster plays the sad violin, Baby Hippo bites, Shiba
+  barks, and Capybara sends a wave of calm.
 - **The weather joins in**: rain powers up water moves and weakens fire, strong sun does the
   opposite, thunder boosts electric, snow boosts ice, night boosts ghost and dark, strong
   wind boosts flying, and fog makes attacks miss.
@@ -236,6 +241,27 @@ work offline and need no network:
 
 Walkers step as they move; Gemini, Muse, DeepSeek, Hugging Face, Grok and Perplexity hover.
 Mix them freely with anime characters, e.g. `["claude", "gemini", "25"]`.
+
+### Memes
+
+Ten famous animal memes are built in as original pixel art, drawn from scratch for this
+extension and working offline. Each one has a signature move it plays now and then, and
+whenever you click it, along with its own lines:
+
+| Meme | Name to use | Move |
+| --- | --- | --- |
+| Banana Cat | `bananacat` | cries (more in the rain) |
+| Huh Cat | `huhcat` | "HUH?" |
+| Spinning Cat | `spincat` | spins |
+| Chipi Cat | `chipicat` | dances on the spot |
+| Floppa | `floppa` | stares you down |
+| Dancing Raccoon | `raccoon` | spins to its song |
+| Sad Hamster | `hamster` | cries, with violin |
+| Baby Hippo | `hippo` | chomps |
+| Shiba | `shiba` | side-eye, "such weather" |
+| Capybara | `capybara` | chills, orange on its head |
+
+Nicknames work too: `banana cat`, `maxwell`, `big floppa`, `pedro`, `moo deng`, `doge`, `capy`.
 
 ### Custom sprites
 
@@ -320,6 +346,9 @@ assistants they are named after. Claude, Gemini, Muse, ChatGPT, Copilot, Ollama,
 Hugging Face, Le Chat, Grok, Clippy and Perplexity are trademarks of their respective owners
 (Anthropic, Google, Meta, OpenAI, GitHub and Microsoft, Ollama, DeepSeek, Hugging Face,
 Mistral AI, xAI and Perplexity AI).
+
+The built-in memes are original pixel drawings of animals made for this extension; they
+do not copy any photo, video or drawing. Meme nicknames are used only so they are easy to find.
 
 This extension is not affiliated with or endorsed by any of them.
 

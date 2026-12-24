@@ -42,3 +42,33 @@ test("every alias points at a real mascot", () => {
 test("toDataUrls is a no-op outside the browser", () => {
     assert.deepEqual(M.toDataUrls("claude", 3), []);
 });
+
+test("memes are their own group, each with a move and lines to say", () => {
+    const memes = M.list("meme");
+    const ai = M.list("ai");
+    assert.ok(memes.length >= 10, "ten or more memes");
+    assert.ok(ai.length >= 12, "the AI agents are still there");
+    assert.equal(memes.length + ai.length, M.list().length, "every mascot is in one group");
+    assert.ok(!ai.some((m) => m.key === "bananacat"), "AI list has no memes");
+    const ACTS = new Set(["spin", "pop", "hop", "cry", "chomp", "sideeye", "chill"]);
+    for (const { key } of memes) {
+        const { meme } = M.MASCOTS[key];
+        assert.ok(meme && ACTS.has(meme.act), `${key} has a known move`);
+        assert.ok(meme.quips.length > 0, `${key} has lines`);
+        if (meme.rain) assert.ok(meme.rain.length > 0, `${key} rain lines`);
+        assert.equal(M.groupOf(key), "meme");
+    }
+    assert.equal(M.groupOf("claude"), "ai");
+});
+
+test("meme names and nicknames resolve", () => {
+    assert.equal(M.resolve("Banana Cat"), "bananacat");
+    assert.equal(M.resolve("huh"), "huhcat");
+    assert.equal(M.resolve("Maxwell"), "spincat");
+    assert.equal(M.resolve("chipi chipi"), "chipicat");
+    assert.equal(M.resolve("Big Floppa"), "floppa");
+    assert.equal(M.resolve("pedro"), "raccoon");
+    assert.equal(M.resolve("Moo Deng"), "hippo");
+    assert.equal(M.resolve("doge"), "shiba");
+    assert.equal(M.resolve("capy"), "capybara");
+});

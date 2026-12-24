@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.6
+
+- New pet category, **Memes**, in **Add a Pet…**: ten famous animal memes as original pixel
+  art, drawn locally and working offline. Banana Cat, Huh Cat, Spinning Cat, Chipi Cat,
+  Floppa, Dancing Raccoon, Sad Hamster, Baby Hippo, Shiba and Capybara.
+- Each meme has a signature move it plays now and then and when clicked (crying, "HUH?",
+  spinning, dancing, chomping, side-eye, chilling) and its own lines. Banana Cat cries more
+  in the rain, and Shiba has opinions about the weather.
+- Memes join fight mode with their own moves, such as Banana Peel, HUH?!, Spin Attack,
+  Sad Violin and Hippo Chomp.
+
 ## 1.5.5
 
 - A richer city, day and night. The mountains behind it are now a hazy far skyline, and the

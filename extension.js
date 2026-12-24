@@ -494,7 +494,7 @@ class WeatherProvider {
             // Built-in AI mascots are drawn in the webview: no lookup, works offline.
             const mascot = MASCOTS.resolve(raw);
             if (mascot) {
-                out.push({ id: `ai-${mascot}`, name: MASCOTS.MASCOTS[mascot].label, mascot });
+                out.push({ id: `${MASCOTS.groupOf(mascot)}-${mascot}`, name: MASCOTS.MASCOTS[mascot].label, mascot });
                 continue;
             }
             const key = S.normalizePetName(raw);
@@ -770,9 +770,15 @@ function activate(context) {
             [
                 {
                     label: "$(hubot) AI agents",
-                    description: `${MASCOTS.list().length} built in`,
+                    description: `${MASCOTS.list("ai").length} built in`,
                     detail: "Claude, Gemini, Muse, ChatGPT, Copilot and more. Work offline; fight with weapons.",
                     value: "ai",
+                },
+                {
+                    label: "$(smiley) Memes",
+                    description: `${MASCOTS.list("meme").length} built in`,
+                    detail: "Banana Cat, Huh Cat, Spinning Cat, Chipi Cat, Floppa and more. Work offline; each has its own move.",
+                    value: "meme",
                 },
                 {
                     label: "$(star-full) Anime characters",
@@ -785,17 +791,21 @@ function activate(context) {
         );
         if (!category) return;
 
-        if (category.value === "ai") {
+        if (category.value === "ai" || category.value === "meme") {
+            const meme = category.value === "meme";
             const pick = await vscode.window.showQuickPick(
-                MASCOTS.list().map((m) => {
+                MASCOTS.list(category.value).map((m) => {
                     const agent = BATTLE.AGENTS[m.key];
                     return {
                         label: m.label,
-                        description: agent ? `fights with a ${agent.label}` : "",
+                        description: agent ? `fights with ${meme ? "its" : "a"} ${agent.label}` : "",
                         value: m.key,
                     };
                 }),
-                { title: "Add a pet (2/2): AI agents", placeHolder: "Pick an AI agent" }
+                {
+                    title: `Add a pet (2/2): ${meme ? "Memes" : "AI agents"}`,
+                    placeHolder: meme ? "Pick a meme" : "Pick an AI agent",
+                }
             );
             if (pick) await savePets([...list, pick.value], true);
             return;
@@ -876,7 +886,7 @@ function activate(context) {
             list.map((name, i) => {
                 const key = MASCOTS.resolve(name);
                 return key
-                    ? { label: MASCOTS.MASCOTS[key].label, description: "AI agent", index: i }
+                    ? { label: MASCOTS.MASCOTS[key].label, description: MASCOTS.groupOf(key) === "meme" ? "Meme" : "AI agent", index: i }
                     : { label: capName(String(name)), description: "Anime character", index: i };
             }),
             { title: "Remove a pet" }

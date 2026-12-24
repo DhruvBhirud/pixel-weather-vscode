@@ -221,6 +221,55 @@
         p.vl = power;
     }
 
+    // ---------- meme pets: a signature move and catchphrases ----------
+    // How long each move lasts, in seconds.
+    const ACT_LIFE = { spin: 1.5, pop: 1.0, hop: 1.8, cry: 2.2, chomp: 1.2, sideeye: 1.6, chill: 2.5 };
+
+    function memeOf(p) {
+        return (p.m.mascot && MASCOTS && (MASCOTS.MASCOTS[p.m.mascot] || {}).meme) || null;
+    }
+
+    /** Play the pet's meme move and say one of its lines (rain lines while it rains). */
+    function startAct(p, env) {
+        const meme = memeOf(p);
+        if (!meme) return;
+        const life = ACT_LIFE[meme.act] || 1.5;
+        p.act = { kind: meme.act, t: 0, life, flipT: 0 };
+        const lines = (env && (env.rain || 0) > 0.2 && meme.rain) || meme.quips;
+        say(p, lines[Math.floor(Math.random() * lines.length)], Math.max(1.6, life));
+        if (p.state === "walk") p.state = "idle";
+        p.timer = Math.max(p.timer, life + 0.3); // stay put for the whole move
+        if (meme.act === "cry") p.shiver = life;
+        if (meme.act === "pop") jump(p, 90);
+    }
+
+    function tickAct(p, dt) {
+        const a = p.act;
+        if (!a) return;
+        a.t += dt;
+        // Chipi Cat bounces on the spot; Shiba glances one way, then the other.
+        if (a.kind === "hop" && p.lift === 0) jump(p, 95);
+        if (a.kind === "sideeye") {
+            a.flipT -= dt;
+            if (a.flipT <= 0) { a.flipT = 0.4; p.dir = -p.dir; }
+        }
+        if (a.t >= a.life) p.act = null;
+    }
+
+    /** Extra horizontal scale and CSS for the move in progress. */
+    function actPose(p) {
+        const a = p.act;
+        if (!a || p.bt) return null;
+        if (a.kind === "spin") {
+            // Turn about the vertical axis, never quite edge-on so it doesn't vanish.
+            const c = Math.cos(a.t * Math.PI * 4);
+            return { sx: (c < 0 ? -1 : 1) * Math.max(0.12, Math.abs(c)), extra: "" };
+        }
+        if (a.kind === "pop") return { sx: 1, extra: ` scale(${(1 + 0.3 * Math.sin((Math.PI * a.t) / a.life)).toFixed(2)})` };
+        if (a.kind === "chill") return { sx: 1, extra: ` rotate(${(Math.sin(a.t * 2) * 3).toFixed(1)}deg)` };
+        return null;
+    }
+
     function attachDrag(p) {
         let start = null;
         p.el.addEventListener("pointerdown", (e) => {
@@ -248,6 +297,7 @@
                 // A tap: a happy hop. It also wakes a sleeping pet for a while.
                 jump(p, 150);
                 say(p, "♥", 1.5);
+                if (memeOf(p)) startAct(p, scene() && scene().env());
                 p.awake = 30;
                 if (p.state === "sleep") { p.state = "idle"; p.wearT = 0; }
             }
@@ -452,6 +502,7 @@
                 p.wear = GEAR ? GEAR.choose(env, { sleeping: p.state === "sleep", float: p.float, coldAt: coldThreshold(env) }) : null;
             }
             if (p.held) continue;
+            tickAct(p, dt);
 
             // Falling / hopping (lift is in CSS px above the ground).
             if (p.lift > 0 || p.vl > 0) {
@@ -546,6 +597,12 @@
                 if (env.snow > 0.3 && Math.random() < dt * 0.4) p.shiver = 0.6;
                 if (env.snow > 0.3 && Math.random() < dt * 0.15) { jump(p, 70); say(p, "*", 0.8); }
                 if (fog && p.sayT <= 0 && Math.random() < dt * 0.08) say(p, "?", 1.2);
+                // Memes do their thing now and then; Banana Cat cries more in the rain.
+                const meme = memeOf(p);
+                if (meme && !p.act && p.sayT <= 0) {
+                    const rate = meme.act === "cry" && env.rain > 0.2 ? 0.2 : 0.07;
+                    if (Math.random() < dt * rate) startAct(p, env);
+                }
             } else if (p.state === "walk") {
                 // Icy puddles send walkers sliding.
                 const onIce = icy.some((pd) => Math.abs(pd.x - p.x) < pd.w / 2 + 1);
@@ -781,8 +838,9 @@
     /** Mascot frames: step while walking, hover gently when floating, rest otherwise. */
     function animate(p, dt) {
         if (!p.frames || p.frames.length < 2) return;
-        const moving = p.state === "walk" || p.lift > 0;
-        const period = moving ? 0.18 : p.float ? 0.45 : 0;
+        const acting = !!(p.act && !p.bt);
+        const moving = p.state === "walk" || p.lift > 0 || acting;
+        const period = acting && (p.act.kind === "chomp" || p.act.kind === "cry") ? 0.15 : moving ? 0.18 : p.float ? 0.45 : 0;
         let next = 0;
         if (period && p.state !== "sleep") {
             p.frameT += dt;
@@ -957,7 +1015,9 @@
             // Front sprites face left, so flip them when walking right. Knocked out: on its side.
             const ko = !!(p.bt && p.bt.ko);
             const spin = ko ? Math.min(90, p.bt.koT * 360) : 0; // topples over as it flies back
-            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${flip ? -1 : 1})${spin ? ` rotate(${spin.toFixed(0)}deg)` : ""}`;
+            const pose = ko ? null : actPose(p);
+            const sx = (flip ? -1 : 1) * (pose ? pose.sx : 1);
+            p.el.style.transform = `translate(${left}px, ${top}px) scaleX(${sx.toFixed(2)})${spin ? ` rotate(${spin.toFixed(0)}deg)` : ""}${pose ? pose.extra : ""}`;
             p.el.classList.toggle("revive", !!(p.bt && p.bt.revive > 0));
             p.el.classList.toggle("winner", !!(p.bt && p.bt.win));
             p.el.classList.toggle("sleeping", p.state === "sleep");
