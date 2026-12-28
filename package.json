@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.5.8",
+  "version": "1.5.9",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -141,6 +141,11 @@
         "category": "Pixel Weather"
       },
       {
+        "command": "pixelWeather.toggleParty",
+        "title": "Toggle Party Mode",
+        "category": "Pixel Weather"
+      },
+      {
         "command": "pixelWeather.toggleSound",
         "title": "Toggle Ambient Sound",
         "category": "Pixel Weather",
@@ -237,6 +242,11 @@
           "command": "pixelWeather.toggleClock",
           "when": "view == pixelWeather.scene",
           "group": "more@6"
+        },
+        {
+          "command": "pixelWeather.toggleParty",
+          "when": "view == pixelWeather.scene",
+          "group": "more@7"
         },
         {
           "command": "pixelWeather.moveToPanel",
@@ -449,6 +459,11 @@
           "enumDescriptions": ["Hours 00 to 23", "Hours 1 to 12: twelve for the sun, twelve for the moon"],
           "default": "24h",
           "description": "How the clock dial labels its hours."
+        },
+        "pixelWeather.party.enabled": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Party mode: a disco ball drops in, the scene dims like a club, coloured beams sweep the floor and the pets gather to dance on the beat. With ambient sound on, a club beat plays too. Fight mode pauses while the party is on. Toggle it from the view menu with **Toggle Party Mode**."
         },
         "pixelWeather.showInfo": {
           "type": "boolean",

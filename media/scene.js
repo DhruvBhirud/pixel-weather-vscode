@@ -50,7 +50,7 @@
         pixelSize: 3, showInfo: true, forceWeather: "auto", forceTime: "auto",
         sky: "realistic", biome: "auto", prop: "auto", windUnits: "auto",
         motion: "auto", season: "auto", soundEnabled: false, soundVolume: 0.35,
-        clock: false, clockFormat: "24h",
+        clock: false, clockFormat: "24h", party: false,
     };
     let detailsPinned = false;
     let data = null;
@@ -1609,6 +1609,12 @@
             sparkle(lastSun.x, lastSun.y, [[255, 230, 120], [255, 250, 210], [255, 190, 80]], 18);
             return;
         }
+        if (partyBall && Math.hypot(x - partyBall.x, y - partyBall.y) <= partyBall.r + 2) {
+            // Give the disco ball a push: it spins faster for a moment and throws sparkles.
+            partyKick = 2.5;
+            sparkle(partyBall.x, partyBall.y, PARTY_COLOURS, 22);
+            return;
+        }
         const c = cloudAt(x, y);
         if (c) {
             // Squeeze the cloud: a short local shower (snow when it is cold), or a
@@ -1766,6 +1772,7 @@
     let snowSaveT = 0;
     function step(dt) {
         time += dt;
+        partyT = clamp(partyT + (settings.party ? dt : -dt) / PARTY_DROP, 0, 1);
         const k = Math.min(1, dt * 0.25);
         for (const key of KEYS) cur[key] += (target[key] - cur[key]) * k;
         gust = 1 + 0.25 * Math.sin(time * 0.7) + 0.15 * Math.sin(time * 1.9 + 1);
@@ -2014,6 +2021,7 @@
         }
 
         for (const c of clouds) if (c.near) drawCloud(c, lit, shade, deep, rim);
+        if (partyT > 0) drawParty(); // above the low clouds, so the ball always shows
 
         // Fog bands
         if (cur.fog > 0.03) {
@@ -2283,6 +2291,120 @@
         ctx.fillRect(Math.round(tip.x) - 1, Math.round(tip.y) - 1 + 1, 3, 3);
         ctx.fillStyle = rgb(tipCol);
         ctx.fillRect(Math.round(tip.x) - 1, Math.round(tip.y) - 1, 3, 3);
+    }
+
+    // ---------- party mode ----------
+    // A disco ball drops from the top, the scene dims like a club, coloured beams sweep
+    // the floor and reflections drift across everything, all on a 120 BPM beat that
+    // pets.js and audio.js follow too. Colours change at most twice a second and there is
+    // no full-screen flash; with reduced motion they change every four beats instead.
+    const PARTY_DROP = 1.6; // seconds for the ball to come down
+    const PARTY_BEAT_MS = 500; // 120 BPM
+    const PARTY_COLOURS = [[255, 64, 160], [64, 200, 255], [255, 220, 64], [150, 90, 255], [64, 255, 150], [255, 120, 40]];
+    let partyT = 0;
+    let partyStart = 0;
+    let partyBall = null;
+    let partyKick = 0;
+    let partySpin = 0;
+    let partyLastT = 0;
+
+    /** Beat number and how far into it we are; shared with pets.js through PW_SCENE. */
+    function partyBeat() {
+        const b = Math.max(0, performance.now() - partyStart) / PARTY_BEAT_MS;
+        return { beat: Math.floor(b), phase: b - Math.floor(b) };
+    }
+
+    function drawParty() {
+        const e = partyT * partyT * (3 - 2 * partyT); // ease in and out
+        const mode = motionMode();
+        const calm = mode !== "full";
+        const { beat, phase } = partyBeat();
+        const step = calm ? Math.floor(beat / 4) : beat;
+        const now = performance.now() / 1000;
+        const dt = Math.min(0.1, Math.max(0, now - (partyLastT || now)));
+        partyLastT = now;
+        partyKick = Math.max(0, partyKick - dt);
+        partySpin += dt * (mode === "still" ? 0 : 4 + partyKick * 8);
+        const sweep = mode === "still" ? 0 : now * (calm ? 0.25 : 0.7);
+
+        // The club: dim everything.
+        ctx.fillStyle = `rgba(14,6,34,${(0.5 * e).toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+
+        const r = Math.max(4, Math.round(H * 0.075));
+        const bx = Math.round(W / 2);
+        const by = Math.round(lerp(-r - 2, Math.max(r + 3, H * 0.2), e));
+        partyBall = e > 0.9 ? { x: bx, y: by, r } : null;
+
+        // Beams from the ball, sweeping the floor.
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        const beams = 6;
+        const len = H * 1.3;
+        for (let i = 0; i < beams; i++) {
+            const a = Math.PI / 2 + Math.sin(sweep + i * 1.1) * 1.15;
+            const w = 0.09;
+            const col = PARTY_COLOURS[(i + step) % PARTY_COLOURS.length];
+            ctx.fillStyle = rgba(col, 0.12 * e);
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + Math.cos(a - w) * len, by + Math.sin(a - w) * len);
+            ctx.lineTo(bx + Math.cos(a + w) * len, by + Math.sin(a + w) * len);
+            ctx.closePath();
+            ctx.fill();
+        }
+        // Spots on the ground where three of the beams land.
+        for (let i = 0; i < 3; i++) {
+            const sx = Math.round(W / 2 + Math.sin(sweep * 1.3 + i * 2.1) * W * 0.38);
+            const gy = surfaceAt(clamp(sx, 0, W - 1));
+            const col = PARTY_COLOURS[(i * 2 + step) % PARTY_COLOURS.length];
+            const pulse = calm ? 1 : 0.75 + 0.25 * Math.cos(phase * Math.PI * 2);
+            ctx.fillStyle = rgba(col, 0.32 * e * pulse);
+            ctx.fillRect(sx - 7, gy - 1, 14, 2);
+            ctx.fillRect(sx - 5, gy - 2, 10, 1);
+            ctx.fillRect(sx - 5, gy + 1, 10, 1);
+        }
+        // Mirror reflections drifting across the scene.
+        const dots = Math.round((W * H) / 160);
+        for (let i = 0; i < dots; i++) {
+            const h1 = Math.sin(i * 12.9898) * 43758.5453;
+            const h2 = Math.sin(i * 78.233) * 12543.123;
+            const fx = h1 - Math.floor(h1), fy = h2 - Math.floor(h2);
+            const x = Math.floor((((fx * W + partySpin * 6) % W) + W) % W);
+            const y = Math.floor(fy * H);
+            const tw = 0.5 + 0.5 * Math.sin(now * 5 + i);
+            const col = i % 3 === 0 ? PARTY_COLOURS[(i + step) % PARTY_COLOURS.length] : [255, 255, 255];
+            ctx.fillStyle = rgba(col, 0.55 * e * tw);
+            ctx.fillRect(x, y, 1, 1);
+        }
+        ctx.restore();
+
+        // The ball on its string: mirrored facets that turn, lit from the top left.
+        ctx.fillStyle = "rgba(170,170,180,0.8)";
+        ctx.fillRect(bx, 0, 1, Math.max(0, by - r));
+        const glintFacet = step % 7;
+        for (let dy = -r; dy <= r; dy++) {
+            for (let dx = -r; dx <= r; dx++) {
+                const nx = (dx + 0.5) / r, ny = (dy + 0.5) / r;
+                const d2 = nx * nx + ny * ny;
+                if (d2 > 1) continue;
+                const fu = Math.floor((dx + partySpin * 2) / 2), fv = Math.floor(dy / 2);
+                const facet = (((fu + fv) % 3) + 3) % 3;
+                const shade = 1.05 - 0.35 * (nx + ny + 1) / 2 - 0.15 * d2;
+                let c = mul([[214, 218, 228], [160, 166, 182], [118, 124, 142]][facet], shade);
+                if (d2 > 0.78) c = mul(c, 0.7);
+                if (((fu + fv * 5) % 7 + 7) % 7 === glintFacet && d2 < 0.7) c = mix(c, PARTY_COLOURS[step % PARTY_COLOURS.length], 0.6);
+                ctx.fillStyle = rgb(c);
+                ctx.fillRect(bx + dx, by + dy, 1, 1);
+            }
+        }
+        // A star glint on the beat.
+        if (!calm && phase < 0.25 && e > 0.9) {
+            const gx = bx - Math.round(r * 0.4), gy = by - Math.round(r * 0.4);
+            ctx.fillStyle = "rgba(255,255,255,0.9)";
+            ctx.fillRect(gx, gy - 2, 1, 5);
+            ctx.fillRect(gx - 2, gy, 5, 1);
+        }
     }
 
     function drawCelestial(tm, pal) {
@@ -2681,7 +2803,12 @@
             settle();
         }
         terrainKey = "";
+        if (settings.party !== !!prev.party) {
+            if (settings.party) partyStart = performance.now();
+            if (motionMode() === "still") partyT = settings.party ? 1 : 0;
+        }
         if (window.PW_AUDIO) window.PW_AUDIO.configure({ enabled: settings.soundEnabled, volume: settings.soundVolume });
+        if (window.PW_AUDIO && window.PW_AUDIO.party) window.PW_AUDIO.party(settings.party ? partyStart : null, PARTY_BEAT_MS);
         if (window.PW_PETS) window.PW_PETS.configure(m.pets || { enabled: false, list: [] });
         updateOverlay();
         drawNow();
@@ -2692,6 +2819,15 @@
         size: () => ({ W, H, PS }),
         post: (msg) => vscode.postMessage(msg), // the one VS Code API handle, shared with pets.js
         groundAt: (x) => surfaceAt(x), // art-pixel y of the ground surface
+        // Party mode: whether the ball is down, the beat, and the light colour for a slot.
+        party: () => {
+            const b = partyBeat();
+            const step = motionMode() === "full" ? b.beat : Math.floor(b.beat / 4);
+            return {
+                on: !!settings.party && partyT > 0.6, beat: b.beat, phase: b.phase, calm: motionMode() !== "full",
+                still: motionMode() === "still", colour: (i) => PARTY_COLOURS[(((i + step) % PARTY_COLOURS.length) + PARTY_COLOURS.length) % PARTY_COLOURS.length],
+            };
+        },
         env: () => ({
             night: lastEnv ? lastEnv.star > 0.6 : false,
             rain: cur.rain, snow: cur.snow, thunder: cur.thunder, wind: cur.wind * gust,

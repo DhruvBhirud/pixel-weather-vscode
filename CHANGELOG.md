@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.9
+
+- Party mode (**Toggle Party Mode** in the view menu, `pixelWeather.party.enabled`): a
+  disco ball drops in, the scene dims like a club, coloured beams and floor spots sweep on
+  a 120 BPM beat with mirror reflections drifting across, and the pets gather under the
+  ball to dance, glowing in the club lights. Click the ball to spin it.
+- With ambient sound on, a club beat plays in time with the lights. Fight mode pauses
+  during the party. Colours change at most twice a second, with calmer lights and dancing
+  under reduced motion.
+
 ## 1.5.8
 
 - **Add a Pet…** now groups characters by series: **Anime › Pokémon**, beside AI agents and

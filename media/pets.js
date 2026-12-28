@@ -431,6 +431,15 @@
         const wind = env.wind || 0;
         const windy = Math.abs(wind) > 25;
 
+        // Party mode beats fight mode: nobody fights on the dance floor.
+        const party = S.party ? S.party() : null;
+        if (party && party.on) {
+            fighting = false;
+            if (engine && alive.some((p) => p.bt)) stopFight();
+            partyTick(dt, alive, party, S, env);
+            return;
+        }
+
         fighting = !!(cfg.fight && BATTLE && alive.length >= 2);
         if (fighting) {
             fightTick(dt, alive, env, S);
@@ -625,6 +634,56 @@
             p.shiver = Math.max(0, p.shiver - dt);
             animate(p, dt);
         }
+    }
+
+    // ---------- party mode ----------
+    let partyLastBeat = -1;
+
+    /** Everyone gathers under the disco ball and dances on the beat. */
+    function partyTick(dt, alive, party, S, env) {
+        const { W } = S.size();
+        const newBeat = party.beat !== partyLastBeat;
+        partyLastBeat = party.beat;
+        const gap = Math.min(16, W / (alive.length + 1));
+        alive.forEach((p, i) => {
+            p.sayT = Math.max(0, p.sayT - dt);
+            p.awake = Math.max(p.awake, 5); // nobody sleeps through a party
+            if (p.state === "sleep") { p.state = "idle"; p.wearT = 0; }
+            p.wearT -= dt;
+            if (p.wearT <= 0 || !p.wear) {
+                p.wearT = 0.5;
+                p.wear = GEAR ? GEAR.choose(env, { sleeping: false, float: p.float, coldAt: coldThreshold(env) }) : null;
+            }
+            if (p.held) return;
+            tickAct(p, dt);
+            if (p.lift > 0 || p.vl > 0) {
+                p.vl -= 420 * dt;
+                p.lift = Math.max(0, p.lift + p.vl * dt);
+                if (p.lift === 0) p.vl = 0;
+            }
+            // Side by side on the dance floor under the ball.
+            const spot = W / 2 + (i - (alive.length - 1) / 2) * gap;
+            const d = spot - p.x;
+            if (Math.abs(d) > 1.5) {
+                p.state = "walk";
+                p.dir = d > 0 ? 1 : -1;
+                p.x += p.dir * Math.min(Math.abs(d), p.speed * 2.2 * dt);
+            } else {
+                p.state = "idle";
+                if (newBeat && !party.still) {
+                    // A hop on every beat (every other beat when motion is reduced), a turn
+                    // every two, and now and then a meme's own move or a note.
+                    if (!party.calm || party.beat % 2 === 0) jump(p, party.calm ? 70 : 92 + (i % 2) * 8);
+                    if (party.beat % 2 === 0) p.dir = (party.beat / 2 + i) % 2 ? 1 : -1;
+                    if (party.beat % 8 === (i * 3) % 8) {
+                        if (memeOf(p)) startAct(p, env);
+                        else say(p, i % 2 ? "♪" : "♫", 1.2);
+                    }
+                }
+            }
+            p.shiver = Math.max(0, p.shiver - dt);
+            animate(p, dt);
+        });
     }
 
     // ---------- fight mode ----------
@@ -1022,6 +1081,16 @@
             p.el.classList.toggle("winner", !!(p.bt && p.bt.win));
             p.el.classList.toggle("sleeping", p.state === "sleep");
             p.el.classList.toggle("ko", ko);
+            // Club lights: each pet glows in the colour of the beam on it.
+            const party = S.party ? S.party() : null;
+            if (party && party.on) {
+                const [r, g, b] = party.colour(p.idx);
+                p.el.style.filter = `drop-shadow(0 0 ${Math.max(2, PS)}px rgb(${r},${g},${b}))`;
+                p.partyGlow = true;
+            } else if (p.partyGlow) {
+                p.el.style.filter = "";
+                p.partyGlow = false;
+            }
             p.el.classList.toggle("hit", !!(p.bt && p.bt.flash > 0));
             if (ko) for (const s of Object.keys(p.gear)) hideGear(p, s);
             else renderGear(p, left, top, flip, env);

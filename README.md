@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.8-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.9-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -138,6 +138,23 @@ and moon are the hand:
   the ends show sunrise and sunset, and the hour nearest the time is highlighted.
 - `pixelWeather.clock.format`: `24h` (00 to 23) or `12h` (1 to 12: twelve for the sun,
   twelve for the moon).
+
+## Party Mode (Optional)
+
+**Toggle Party Mode** in the view's `…` menu (or `pixelWeather.party.enabled`) turns the
+scene into a club:
+
+- A **disco ball** drops in on its string, its mirrored facets turning; click it for a spin
+  and a burst of sparkles.
+- The scene dims, **coloured beams** sweep from the ball, spots move across the floor, and
+  mirror reflections drift over everything, all on a 120 BPM beat.
+- **Pets gather under the ball and dance**: a hop on every beat, a turn every two, each one
+  glowing in the colour of its beam. Memes throw in their own moves. Fight mode pauses
+  while the party is on.
+- With ambient sound on, a **club beat** plays in time with the lights (kick, hi-hat, clap,
+  bass), made in the browser like the rest of the sound.
+- Colours change at most twice a second and there is no full-screen flash. With reduced
+  motion the lights change every four beats and the pets hop every other beat.
 
 ## Pets (Optional)
 
@@ -304,6 +321,7 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 | `pixelWeather.showInfo` | `true` | Show temperature, condition, and location overlay |
 | `pixelWeather.clock.enabled` | `false` | Show the clock dial: the sun and moon are the hand |
 | `pixelWeather.clock.format` | `24h` | Clock dial labels: `24h` or `12h` |
+| `pixelWeather.party.enabled` | `false` | Party mode: disco ball, club lights, dancing pets |
 | `pixelWeather.statusBar` | `true` | Show current temperature in the status bar |
 | `pixelWeather.alerts.enabled` | `false` | Gentle heads-up alerts (upcoming rain/snow, high UV, poor AQI, Kp ≥ 5 aurora) |
 | `pixelWeather.sound.enabled` | `false` | Procedural Web Audio ambient soundscape |

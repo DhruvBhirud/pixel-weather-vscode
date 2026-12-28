@@ -557,6 +557,7 @@ class WeatherProvider {
             soundVolume: cfg.get("sound.volume", 0.35),
             clock: cfg.get("clock.enabled", false),
             clockFormat: cfg.get("clock.format", "24h"),
+            party: cfg.get("party.enabled", false),
         };
     }
 
@@ -923,6 +924,13 @@ function activate(context) {
         const next = !cfg.get("clock.enabled", false);
         await cfg.update("clock.enabled", next, vscode.ConfigurationTarget.Global);
         vscode.window.setStatusBarMessage(`Pixel Weather clock dial ${next ? "on" : "off"}`, 2500);
+    });
+
+    reg("pixelWeather.toggleParty", async () => {
+        const cfg = provider.cfg();
+        const next = !cfg.get("party.enabled", false);
+        await cfg.update("party.enabled", next, vscode.ConfigurationTarget.Global);
+        vscode.window.setStatusBarMessage(next ? "Pixel Weather: party mode on" : "Pixel Weather: party's over", 2500);
     });
 
     reg("pixelWeather.toggleSound", async () => {
