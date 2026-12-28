@@ -814,10 +814,15 @@ function activate(context) {
             return;
         }
 
-        // Anime: pick the series first. Only Pokémon has a sprite source today; the step
-        // is here so more series can sit beside it.
+        // Anime: pick the series first.
         const series = await vscode.window.showQuickPick(
             [
+                {
+                    label: "Demon Slayer",
+                    description: `${MASCOTS.list("demonslayer").length} built-in characters`,
+                    detail: "Kamaboko squad, all 9 Hashira, Kanao, Genya, Muzan & Akaza. Works offline.",
+                    value: "demonslayer",
+                },
                 {
                     label: "Pokémon",
                     description: "1,025 characters",
@@ -828,6 +833,18 @@ function activate(context) {
             { title: "Add a pet › Anime", placeHolder: "Choose a series" }
         );
         if (!series) return;
+
+        if (series.value === "demonslayer") {
+            const pick = await vscode.window.showQuickPick(
+                MASCOTS.list("demonslayer").map((m) => ({ label: m.label, value: m.key })),
+                {
+                    title: "Add a pet › Anime › Demon Slayer",
+                    placeHolder: "Pick a character",
+                }
+            );
+            if (pick) await savePets([...list, pick.value], true);
+            return;
+        }
 
         const TYPE = "__type__";
         let items;
@@ -903,9 +920,12 @@ function activate(context) {
         const pick = await vscode.window.showQuickPick(
             list.map((name, i) => {
                 const key = MASCOTS.resolve(name);
-                return key
-                    ? { label: MASCOTS.MASCOTS[key].label, description: MASCOTS.groupOf(key) === "meme" ? "Meme" : "AI agent", index: i }
-                    : { label: capName(String(name)), description: "Anime › Pokémon", index: i };
+                if (key) {
+                    const grp = MASCOTS.groupOf(key);
+                    const desc = grp === "meme" ? "Meme" : grp === "demonslayer" ? "Anime › Demon Slayer" : "AI agent";
+                    return { label: MASCOTS.MASCOTS[key].label, description: desc, index: i };
+                }
+                return { label: capName(String(name)), description: "Anime › Pokémon", index: i };
             }),
             { title: "Remove a pet" }
         );

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.6.0
+
+- Redesigned all 12 built-in AI agent mascots (`Claude`, `Gemini`, `Muse`, `ChatGPT`,
+  `Copilot`, `Ollama`, `DeepSeek`, `Hugging Face`, `Le Chat`, `Grok`, `Clippy`, and
+  `Perplexity`) at higher resolution (`16–22px`) with unified hue-tinted dark outlines,
+  shading, specular highlights, and custom 2-frame animations.
+- Added **Anime › Demon Slayer** under **Add a Pet…** with 17 built-in offline `28×32`
+  characters — Tanjiro, Nezuko, Zenitsu, Inosuke, Kanao, Genya, all 9 Hashira (Giyu,
+  Rengoku, Shinobu, Tengen, Mitsuri, Obanai, Sanemi, Muichiro, Gyomei), Muzan, and Akaza —
+  complete with 2-frame animations, aliases, and custom Breathing / Blood Demon Art moves
+  for Fight Mode.
+
 ## 1.5.9
 
 - Party mode (**Toggle Party Mode** in the view menu, `pixelWeather.party.enabled`): a
