@@ -824,6 +824,12 @@ function activate(context) {
                     value: "demonslayer",
                 },
                 {
+                    label: "One Piece",
+                    description: `${MASCOTS.list("onepiece").length} built-in characters`,
+                    detail: "All 10 Straw Hats plus Ace, Shanks & Law. Works offline.",
+                    value: "onepiece",
+                },
+                {
                     label: "Pokémon",
                     description: "1,025 characters",
                     detail: "Pick from the full list, or search by name or number. Sprites load from GitHub.",
@@ -834,11 +840,12 @@ function activate(context) {
         );
         if (!series) return;
 
-        if (series.value === "demonslayer") {
+        if (series.value === "demonslayer" || series.value === "onepiece") {
+            const label = series.value === "onepiece" ? "One Piece" : "Demon Slayer";
             const pick = await vscode.window.showQuickPick(
-                MASCOTS.list("demonslayer").map((m) => ({ label: m.label, value: m.key })),
+                MASCOTS.list(series.value).map((m) => ({ label: m.label, value: m.key })),
                 {
-                    title: "Add a pet › Anime › Demon Slayer",
+                    title: `Add a pet › Anime › ${label}`,
                     placeHolder: "Pick a character",
                 }
             );
@@ -922,7 +929,7 @@ function activate(context) {
                 const key = MASCOTS.resolve(name);
                 if (key) {
                     const grp = MASCOTS.groupOf(key);
-                    const desc = grp === "meme" ? "Meme" : grp === "demonslayer" ? "Anime › Demon Slayer" : "AI agent";
+                    const desc = grp === "meme" ? "Meme" : grp === "demonslayer" ? "Anime › Demon Slayer" : grp === "onepiece" ? "Anime › One Piece" : "AI agent";
                     return { label: MASCOTS.MASCOTS[key].label, description: desc, index: i };
                 }
                 return { label: capName(String(name)), description: "Anime › Pokémon", index: i };

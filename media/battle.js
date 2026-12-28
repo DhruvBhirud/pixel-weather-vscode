@@ -345,6 +345,110 @@
                 { name: "Air Type", fx: "punch", power: 92, melee: true, type: "fighting" },
             ],
         },
+        luffy: {
+            weapon: null, label: "Gum-Gum Fruit", type: "fighting",
+            stats: { hp: 105, atk: 102, def: 88, spd: 100 },
+            moves: [
+                { name: "Gum-Gum Pistol", fx: "punch", power: 88, melee: true, type: "fighting" },
+                { name: "Red Hawk", fx: "ball", power: 95, type: "fire", color: "#FF5A1F" },
+            ],
+        },
+        zoro: {
+            weapon: "sword", label: "Three-Sword Style", type: "steel",
+            stats: { hp: 96, atk: 104, def: 88, spd: 92 },
+            moves: [
+                { name: "Oni Giri", fx: "slash", power: 92, melee: true, type: "steel", color: "#22C55E" },
+                { name: "1080 Pound Phoenix", fx: "wave", power: 90, type: "flying", color: "#4ADE80" },
+            ],
+        },
+        nami: {
+            weapon: "wand", label: "Clima-Tact", type: "electric",
+            stats: { hp: 70, atk: 88, def: 62, spd: 90 },
+            moves: [
+                { name: "Thunderbolt Tempo", fx: "bolt", power: 90, type: "electric", color: "#FFE14A" },
+                { name: "Gust Sword", fx: "wave", power: 72, type: "flying", color: "#7DD3FC" },
+            ],
+        },
+        usopp: {
+            weapon: "bow", label: "Kabuto Slingshot", type: "grass",
+            stats: { hp: 76, atk: 82, def: 70, spd: 86 },
+            moves: [
+                { name: "Pop Green", fx: "leaves", power: 78, type: "grass", color: "#4ADE80" },
+                { name: "Fire Bird Star", fx: "arrow", power: 86, type: "fire", color: "#F97316" },
+            ],
+        },
+        sanji: {
+            weapon: null, label: "Black Leg Style", type: "fire",
+            stats: { hp: 90, atk: 98, def: 80, spd: 106 },
+            moves: [
+                { name: "Diable Jambe", fx: "punch", power: 92, melee: true, type: "fire", color: "#FB923C" },
+                { name: "Ifrit Kick", fx: "slash", power: 94, melee: true, type: "fire", color: "#FACC15" },
+            ],
+        },
+        chopper: {
+            weapon: null, label: "Rumble Ball", type: "normal",
+            stats: { hp: 82, atk: 78, def: 80, spd: 88 },
+            moves: [
+                { name: "Heavy Gong", fx: "smash", power: 78, melee: true, type: "fighting" },
+                { name: "Hoof Dash", fx: "lunge", power: 68, melee: true, type: "normal" },
+            ],
+        },
+        robin: {
+            weapon: null, label: "Flower-Flower Fruit", type: "psychic",
+            stats: { hp: 82, atk: 88, def: 78, spd: 88 },
+            moves: [
+                { name: "Cien Fleur", fx: "sparkles", power: 84, type: "psychic", color: "#F472B6" },
+                { name: "Clutch", fx: "smash", power: 88, melee: true, type: "dark" },
+            ],
+        },
+        franky: {
+            weapon: "raygun", label: "SUPER Cyborg", type: "steel",
+            stats: { hp: 108, atk: 96, def: 102, spd: 66 },
+            moves: [
+                { name: "Radical Beam", fx: "beam", power: 96, type: "electric", color: "#38BDF8" },
+                { name: "Strong Right", fx: "punch", power: 86, melee: true, type: "steel" },
+            ],
+        },
+        brook: {
+            weapon: "sword", label: "Soul Solid", type: "ice",
+            stats: { hp: 78, atk: 86, def: 70, spd: 108 },
+            moves: [
+                { name: "Hanauta Sancho", fx: "slash", power: 86, melee: true, type: "ice", color: "#BAE6FD" },
+                { name: "Soul Parade", fx: "wave", power: 80, type: "ghost", color: "#C4B5FD" },
+            ],
+        },
+        jinbe: {
+            weapon: null, label: "Fish-Man Karate", type: "water",
+            stats: { hp: 112, atk: 96, def: 96, spd: 76 },
+            moves: [
+                { name: "Vagabond Drill", fx: "stream", power: 92, type: "water", color: "#38BDF8" },
+                { name: "Shark Skin Palm", fx: "punch", power: 88, melee: true, type: "water" },
+            ],
+        },
+        ace: {
+            weapon: null, label: "Flame-Flame Fruit", type: "fire",
+            stats: { hp: 90, atk: 100, def: 76, spd: 96 },
+            moves: [
+                { name: "Fire Fist", fx: "ball", power: 94, type: "fire", color: "#F97316" },
+                { name: "Flame Emperor", fx: "beam", power: 98, type: "fire", color: "#FACC15" },
+            ],
+        },
+        shanks: {
+            weapon: "sword", label: "Conqueror's Haki", type: "dark",
+            stats: { hp: 112, atk: 110, def: 98, spd: 104 },
+            moves: [
+                { name: "Divine Departure", fx: "slash", power: 100, melee: true, type: "dark", color: "#DC2626" },
+                { name: "Haki Burst", fx: "wave", power: 94, type: "psychic", color: "#EF4444" },
+            ],
+        },
+        law: {
+            weapon: "sword", label: "Op-Op Fruit", type: "psychic",
+            stats: { hp: 92, atk: 98, def: 84, spd: 100 },
+            moves: [
+                { name: "ROOM: Shambles", fx: "wave", power: 86, type: "psychic", color: "#38BDF8" },
+                { name: "Gamma Knife", fx: "slash", power: 95, melee: true, type: "electric", color: "#22D3EE" },
+            ],
+        },
     };
 
     // Type matchups: attacking type -> defending types it hits hard / weakly.

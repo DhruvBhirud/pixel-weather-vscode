@@ -17,8 +17,9 @@ test("every mascot grid is rectangular and uses only its palette", () => {
                 for (const ch of row) assert.ok(ch === "." || palette[ch], `${key} uses unknown colour "${ch}"`);
             }
         }
-        const maxW = M.groupOf(key) === "demonslayer" ? 32 : 24;
-        const maxH = M.groupOf(key) === "demonslayer" ? 36 : 24;
+        const isDetailed = M.groupOf(key) === "demonslayer" || M.groupOf(key) === "onepiece";
+        const maxW = isDetailed ? 32 : 24;
+        const maxH = isDetailed ? 36 : 24;
         assert.ok(w <= maxW && h <= maxH, `${key} stays small (${w}x${h})`);
     }
 });
@@ -49,12 +50,15 @@ test("memes are their own group, each with a move and lines to say", () => {
     const memes = M.list("meme");
     const ai = M.list("ai");
     const ds = M.list("demonslayer");
+    const op = M.list("onepiece");
     assert.ok(memes.length >= 10, "ten or more memes");
     assert.ok(ai.length >= 12, "the AI agents are still there");
     assert.ok(ds.length >= 6, "Demon Slayer characters are present");
-    assert.equal(memes.length + ai.length + ds.length, M.list().length, "every mascot is in one group");
+    assert.ok(op.length >= 10, "One Piece characters are present");
+    assert.equal(memes.length + ai.length + ds.length + op.length, M.list().length, "every mascot is in one group");
     assert.ok(!ai.some((m) => m.key === "bananacat"), "AI list has no memes");
     assert.ok(!ai.some((m) => m.key === "tanjiro"), "AI list has no Demon Slayer");
+    assert.ok(!ai.some((m) => m.key === "luffy"), "AI list has no One Piece");
     const ACTS = new Set(["spin", "pop", "hop", "cry", "chomp", "sideeye", "chill"]);
     for (const { key } of memes) {
         const { meme } = M.MASCOTS[key];
