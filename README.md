@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.7-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.8-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -146,9 +146,9 @@ Off by default. Enable with `pixelWeather.pets.enabled` or via the view title ba
 - `Pixel Weather: Add a Pet…` — first pick a category, then a name (up to 6 pets):
   - **AI agents**: the 12 built-in mascots, each with the weapon it fights with.
   - **Memes**: 10 built-in pixel takes on famous animal memes, each with its own move.
-  - **Anime characters**: the full list of 1,025 characters, searchable by name or number
-    (`#25`), with an option to type a name. The list is cached for a month, so it also works
-    offline once loaded.
+  - **Anime**: pick a series, then a character. **Pokémon** is the only series for now:
+    the full list of 1,025 characters, searchable by name or number (`#25`), with an option
+    to type a name. The list is cached for a month, so it also works offline once loaded.
 - `Pixel Weather: Remove a Pet…`
 - `Pixel Weather: Toggle Anime Pets`
 - `Pixel Weather: Toggle Pet Fight Mode`
@@ -356,7 +356,7 @@ git push origin v1.3.1
 
 ## Legal
 
-Optional online pet characters and sprites belong to their respective owners. No such artwork is bundled; online sprites load at runtime only when enabled.
+Optional online pet characters and sprites belong to their respective owners. No such artwork is bundled; online sprites load at runtime only when enabled. Pokémon is a trademark of Nintendo, Creatures and GAME FREAK; the series name is used only to label the menu.
 
 The built-in AI mascots are original pixel art made for this extension, inspired by the
 assistants they are named after. Claude, Gemini, Muse, ChatGPT, Copilot, Ollama, DeepSeek,

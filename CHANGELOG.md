@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.8
+
+- **Add a Pet…** now groups characters by series: **Anime › Pokémon**, beside AI agents and
+  Memes. The series step leaves room for more anime later.
+
 ## 1.5.7
 
 - Optional clock dial (**Toggle Clock Dial** in the view menu, `pixelWeather.clock.enabled`):

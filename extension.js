@@ -761,7 +761,7 @@ function activate(context) {
         }
     };
 
-    // Add a pet: first the category, then a name from that category.
+    // Add a pet: first the category (Anime has a series step under it), then a name.
     reg("pixelWeather.addPet", async () => {
         const list = petNames();
         if (list.length >= MAX_PETS) {
@@ -783,13 +783,13 @@ function activate(context) {
                     value: "meme",
                 },
                 {
-                    label: "$(star-full) Anime characters",
-                    description: "1,025 characters",
-                    detail: "Pick from the full list, or search by name or number. Fight with their own moves.",
+                    label: "$(star-full) Anime",
+                    description: "by series",
+                    detail: "Pokémon for now. Fight with their own moves.",
                     value: "anime",
                 },
             ],
-            { title: "Add a pet (1/2): choose a category" }
+            { title: "Add a pet", placeHolder: "Choose a category" }
         );
         if (!category) return;
 
@@ -805,13 +805,28 @@ function activate(context) {
                     };
                 }),
                 {
-                    title: `Add a pet (2/2): ${meme ? "Memes" : "AI agents"}`,
+                    title: `Add a pet › ${meme ? "Memes" : "AI agents"}`,
                     placeHolder: meme ? "Pick a meme" : "Pick an AI agent",
                 }
             );
             if (pick) await savePets([...list, pick.value], true);
             return;
         }
+
+        // Anime: pick the series first. Only Pokémon has a sprite source today; the step
+        // is here so more series can sit beside it.
+        const series = await vscode.window.showQuickPick(
+            [
+                {
+                    label: "Pokémon",
+                    description: "1,025 characters",
+                    detail: "Pick from the full list, or search by name or number. Sprites load from GitHub.",
+                    value: "pokemon",
+                },
+            ],
+            { title: "Add a pet › Anime", placeHolder: "Choose a series" }
+        );
+        if (!series) return;
 
         const TYPE = "__type__";
         let items;
@@ -830,7 +845,7 @@ function activate(context) {
                 ...items,
             ],
             {
-                title: "Add a pet (2/2): Anime characters",
+                title: "Add a pet › Anime › Pokémon",
                 placeHolder: items.length ? "Search by name or number" : "Offline: type a name or number",
                 matchOnDescription: true,
             }
@@ -839,7 +854,7 @@ function activate(context) {
         let value = pick.value;
         if (value === TYPE) {
             value = await vscode.window.showInputBox({
-                title: "Add an anime character",
+                title: "Add a Pokémon",
                 prompt: 'Name or number, e.g. "25" or "133"',
                 ignoreFocusOut: true,
             });
@@ -889,7 +904,7 @@ function activate(context) {
                 const key = MASCOTS.resolve(name);
                 return key
                     ? { label: MASCOTS.MASCOTS[key].label, description: MASCOTS.groupOf(key) === "meme" ? "Meme" : "AI agent", index: i }
-                    : { label: capName(String(name)), description: "Anime character", index: i };
+                    : { label: capName(String(name)), description: "Anime › Pokémon", index: i };
             }),
             { title: "Remove a pet" }
         );
