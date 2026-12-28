@@ -501,7 +501,25 @@
         return `${Math.round(h / 24)} d old`;
     }
 
+    /**
+     * Clock dial hand for minute `m` of the day, with sunrise `sr` and sunset `ss` in
+     * minutes. The sun is the hand by day and the moon by night; `q` is how far along its
+     * half the hand is, 0 at its rise and 1 at its set.
+     */
+    function clockHand(m, sr, ss) {
+        const dayLen = ss - sr;
+        if (m >= sr && m < ss) return { day: true, q: (m - sr) / dayLen };
+        return { day: false, q: ((m - ss + 1440) % 1440) / (1440 - dayLen) };
+    }
+
+    /** Where hour `h` sits on the half of the dial that starts at minute `start` and lasts `span`. */
+    function clockHourQ(h, start, span) {
+        return ((((h * 60 - start) % 1440) + 1440) % 1440) / span;
+    }
+
     return {
+        clockHand,
+        clockHourQ,
         WMO,
         describeCode,
         typeForCode,

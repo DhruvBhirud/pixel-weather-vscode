@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.7
+
+- Optional clock dial (**Toggle Clock Dial** in the view menu, `pixelWeather.clock.enabled`):
+  hour marks run along the top and side borders, and the sun is the hand from sunrise to
+  sunset, the moon from sunset to sunrise on the same arc, with its real phase. Each half
+  follows the real length of the day, and sunrise and sunset are marked at the ends.
+- `pixelWeather.clock.format`: 24-hour labels, or 12-hour labels with twelve hours for the
+  sun and twelve for the moon.
+
 ## 1.5.6
 
 - New pet category, **Memes**, in **Add a Pet…**: ten famous animal memes as original pixel

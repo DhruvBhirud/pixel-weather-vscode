@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.6-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.5.7-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -123,6 +123,21 @@ Set `pixelWeather.sky` to `realistic`, `theme` (transparent blend with your VS C
 | Hover the aurora | Makes the curtains flare up |
 
 ---
+
+## Clock Dial (Optional)
+
+Turn the sky into a 24-hour clock with **Toggle Clock Dial** in the view's `…` menu, or
+`pixelWeather.clock.enabled`. Hour marks run along the top and side borders, and the sun
+and moon are the hand:
+
+- **By day the sun** points at the time, from sunrise on the left to sunset on the right.
+- **By night the moon** takes over on the same arc, from sunset to sunrise, showing its real
+  phase (a faint rim keeps even a new moon in view).
+- Each half gets the whole dial, so the marks follow the real length of the day: short
+  winter days have fewer hours on the sun's half and more on the moon's. Orange marks at
+  the ends show sunrise and sunset, and the hour nearest the time is highlighted.
+- `pixelWeather.clock.format`: `24h` (00 to 23) or `12h` (1 to 12: twelve for the sun,
+  twelve for the moon).
 
 ## Pets (Optional)
 
@@ -287,6 +302,8 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 | `pixelWeather.season` | `auto` | `auto`, `spring`, `summer`, `autumn`, or `winter` |
 | `pixelWeather.motion` | `auto` | `auto` (follows OS), `full`, `reduced`, or `still` |
 | `pixelWeather.showInfo` | `true` | Show temperature, condition, and location overlay |
+| `pixelWeather.clock.enabled` | `false` | Show the clock dial: the sun and moon are the hand |
+| `pixelWeather.clock.format` | `24h` | Clock dial labels: `24h` or `12h` |
 | `pixelWeather.statusBar` | `true` | Show current temperature in the status bar |
 | `pixelWeather.alerts.enabled` | `false` | Gentle heads-up alerts (upcoming rain/snow, high UV, poor AQI, Kp ≥ 5 aurora) |
 | `pixelWeather.sound.enabled` | `false` | Procedural Web Audio ambient soundscape |

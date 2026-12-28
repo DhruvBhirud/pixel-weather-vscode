@@ -50,6 +50,7 @@
         pixelSize: 3, showInfo: true, forceWeather: "auto", forceTime: "auto",
         sky: "realistic", biome: "auto", prop: "auto", windUnits: "auto",
         motion: "auto", season: "auto", soundEnabled: false, soundVolume: 0.35,
+        clock: false, clockFormat: "24h",
     };
     let detailsPinned = false;
     let data = null;
@@ -1991,6 +1992,7 @@
         }
         drawPuddles(env);
         drawProp(env);
+        if (settings.clock) drawClock(tm, pal);
 
         // Fireflies
         for (const f of fireflies) {
@@ -2171,6 +2173,118 @@
     }
 
     /** Draws sun and moon; returns the sun's position and visibility (or null). */
+    /** The sun's path: p = 0 at sunrise on the left, 1 at sunset on the right. */
+    function arcPoint(p) {
+        // With the clock dial on, the arc stays clear of the hour labels along the top.
+        const arcTop = settings.clock && H >= 40 ? Math.round(H * 0.26) : Math.max(2, Math.round(H * 0.08));
+        const arcBottom = Math.round(H * 0.62);
+        return {
+            x: Math.round(W * 0.1 + p * W * 0.8),
+            y: Math.round(arcBottom - Math.sin(Math.PI * clamp(p, -0.2, 1.2)) * (arcBottom - arcTop)),
+        };
+    }
+
+    // ---------- clock dial ----------
+    // The top half of the scene is a 24-hour dial. The sun is the hand from sunrise to
+    // sunset and the moon from sunset to sunrise, both on the same arc, so each half of
+    // the day gets the whole dial. Hour ticks sit on a ring along the border, where a line
+    // from the dial's centre through the hand's path meets it, so the hand always points
+    // at the right hour, however long the day is.
+
+    /** Which body is the hand and how far along its half it is (0 at its rise, 1 at its set). */
+    function clockHand(tm) {
+        return SH.clockHand(tm.m, tm.sr, tm.ss);
+    }
+
+    // 3x5 digits, one bit per pixel, top row first.
+    const DIGITS = [
+        "111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001",
+        "111100111001111", "111100111101111", "111001010010010", "111101111101111", "111101111001111",
+    ];
+
+    function drawDigits(text, x, y, col) {
+        ctx.fillStyle = col;
+        for (let i = 0; i < text.length; i++) {
+            const g = DIGITS[text.charCodeAt(i) - 48];
+            if (!g) continue;
+            for (let b = 0; b < 15; b++) if (g[b] === "1") ctx.fillRect(x + i * 4 + (b % 3), y + Math.floor(b / 3), 1, 1);
+        }
+    }
+
+    function drawClock(tm, pal) {
+        if (W < 60 || H < 24) return;
+        const { m, sr, ss } = tm;
+        const hand = clockHand(tm);
+        const dayLen = ss - sr;
+        const span = hand.day ? dayLen : 1440 - dayLen;
+        const start = hand.day ? sr : ss;
+        const cx = W / 2;
+        const cy = Math.round(H * 0.62);
+        // The ring hugs the left, top and right edges.
+        const ring = (q, inset) => {
+            const th = Math.atan2(Math.sin(Math.PI * q), 2 * q - 1);
+            return { x: cx + (cx - 2 - inset) * Math.cos(th), y: cy - (cy - 2 - inset) * Math.sin(th) };
+        };
+        const dark = pal.light < 0.5;
+        const ink = hand.day ? [255, 250, 232] : [214, 224, 255];
+        const shadow = `rgba(16,20,36,${dark ? 0.35 : 0.45})`;
+        const dot = (x, y, w, h, a) => {
+            ctx.fillStyle = shadow;
+            ctx.fillRect(Math.round(x) + 1, Math.round(y) + 1, w, h);
+            ctx.fillStyle = rgba(ink, a);
+            ctx.fillRect(Math.round(x), Math.round(y), w, h);
+        };
+
+        // A dotted ring for the current half.
+        ctx.fillStyle = rgba(ink, 0.4);
+        for (let i = 0; i <= 120; i += 2) {
+            const r = ring(i / 120, 0);
+            ctx.fillRect(Math.round(r.x), Math.round(r.y), 1, 1);
+        }
+
+        // Hour ticks, with a label every three hours.
+        const labels = H >= 40;
+        const twelve = settings.clockFormat === "12h";
+        for (let h = 0; h < 24; h++) {
+            const q = SH.clockHourQ(h, start, span);
+            if (q > 1) continue;
+            const major = h % 3 === 0;
+            const t = ring(q, 0);
+            dot(t.x, t.y, major ? 2 : 1, major ? 2 : 1, major ? 0.85 : 0.6);
+            if (!labels || !major || q < 0.03 || q > 0.97) continue;
+            const txt = twelve ? String(((h + 11) % 12) + 1) : String(h).padStart(2, "0");
+            const l = ring(q, 7);
+            const w = txt.length * 4 - 1;
+            const lx = Math.round(clamp(l.x - w / 2, 2, W - w - 2));
+            const ly = Math.round(clamp(l.y - 2, 2, H - 7));
+            const near = Math.abs(m - h * 60) < 30 || Math.abs(m - h * 60) > 1410;
+            drawDigits(txt, lx + 1, ly + 1, shadow);
+            drawDigits(txt, lx, ly, rgba(ink, near ? 1 : 0.75));
+        }
+
+        // Sunrise and sunset mark the ends of each half.
+        for (const q of [0, 1]) {
+            const t = ring(q, 0);
+            ctx.fillStyle = "rgba(255,170,90,0.85)";
+            ctx.fillRect(Math.round(t.x) - (q ? 1 : 0), Math.round(t.y) - 2, 2, 2);
+        }
+
+        // The hand's tip on the ring, and a dotted line to it from the sun or moon.
+        const tip = ring(hand.q, 0);
+        const body = arcPoint(hand.q);
+        const tipCol = hand.day ? [255, 214, 64] : [236, 236, 214];
+        ctx.fillStyle = rgba(tipCol, 0.35);
+        const n = Math.max(1, Math.round(Math.hypot(tip.x - body.x, tip.y - body.y) / 2));
+        for (let i = 1; i < n; i++) {
+            if (i % 2) continue;
+            ctx.fillRect(Math.round(body.x + ((tip.x - body.x) * i) / n), Math.round(body.y + ((tip.y - body.y) * i) / n), 1, 1);
+        }
+        ctx.fillStyle = shadow;
+        ctx.fillRect(Math.round(tip.x) - 1, Math.round(tip.y) - 1 + 1, 3, 3);
+        ctx.fillStyle = rgb(tipCol);
+        ctx.fillRect(Math.round(tip.x) - 1, Math.round(tip.y) - 1, 3, 3);
+    }
+
     function drawCelestial(tm, pal) {
         const { m, sr, ss } = tm;
         const vis = clamp(1 - cur.cloud * 0.85 - cur.fog * 0.5, 0.06, 1);
@@ -2181,18 +2295,26 @@
         lastMoon = null;
 
         // Moon: real position from the location and time (rises, sets, can be up by day).
+        // With the clock dial on, it is the night hand instead: it runs the sun's arc from
+        // sunset to sunrise, and the daytime moon is hidden so there is one hand at a time.
         const loc = location();
         const mp = AS.moonPosition(tm.ms, loc.lat, loc.lon);
-        if (mp.altitude > -0.15) {
-            let fx;
-            if (loc.lat >= 0) fx = 0.5 + (mp.azimuth / Math.PI) * 0.8;
-            else {
-                let a = mp.azimuth + Math.PI;
-                if (a > Math.PI) a -= 2 * Math.PI;
-                fx = 0.5 - (a / Math.PI) * 0.8;
+        const hand = settings.clock ? clockHand(tm) : null;
+        if (hand ? !hand.day : mp.altitude > -0.15) {
+            let x, y;
+            if (hand) {
+                ({ x, y } = arcPoint(hand.q));
+            } else {
+                let fx;
+                if (loc.lat >= 0) fx = 0.5 + (mp.azimuth / Math.PI) * 0.8;
+                else {
+                    let a = mp.azimuth + Math.PI;
+                    if (a > Math.PI) a -= 2 * Math.PI;
+                    fx = 0.5 - (a / Math.PI) * 0.8;
+                }
+                x = Math.round(W * clamp(fx, 0.04, 0.96));
+                y = Math.round(arcBottom - clamp((mp.altitude / (Math.PI / 2)) * 1.7, -0.4, 1) * (arcBottom - arcTop));
             }
-            const x = Math.round(W * clamp(fx, 0.04, 0.96));
-            const y = Math.round(arcBottom - clamp((mp.altitude / (Math.PI / 2)) * 1.7, -0.4, 1) * (arcBottom - arcTop));
             const r = Math.max(3, Math.round(Math.min(W, H) * 0.065));
             const ph = AS.moonIllumination(tm.ms).phase;
             const k = Math.cos(2 * Math.PI * ph);
@@ -2207,17 +2329,19 @@
                     if (isLit) ctx.fillStyle = (dx + dy) % 5 === 0 && Math.abs(dx) < r - 1 ? "rgb(206,206,190)" : "rgb(236,236,214)";
                     else ctx.fillStyle = "rgba(70,76,96,0.55)";
                     ctx.fillRect(x + dx, y + dy, 1, 1);
+                    // As a clock hand, a faint rim keeps even a new moon in view.
+                    if (hand && !isLit && nx * nx + ny * ny > 0.6) {
+                        ctx.fillStyle = "rgba(200,210,236,0.45)";
+                        ctx.fillRect(x + dx, y + dy, 1, 1);
+                    }
                 }
             }
             ctx.globalAlpha = 1;
-            if (mp.altitude > 0) lastMoon = { x, y, r };
+            if (hand || mp.altitude > 0) lastMoon = { x, y, r };
         }
 
         // Sun on an arc from sunrise (left) to sunset (right).
-        const pos = (p) => ({
-            x: Math.round(W * 0.1 + p * W * 0.8),
-            y: Math.round(arcBottom - Math.sin(Math.PI * clamp(p, -0.2, 1.2)) * (arcBottom - arcTop)),
-        });
+        const pos = arcPoint;
         const p = (m - sr) / (ss - sr);
         if (p > -0.15 && p < 1.15) {
             const { x, y } = pos(p);

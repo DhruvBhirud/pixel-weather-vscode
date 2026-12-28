@@ -555,6 +555,8 @@ class WeatherProvider {
             season: cfg.get("season", "auto"),
             soundEnabled: cfg.get("sound.enabled", false),
             soundVolume: cfg.get("sound.volume", 0.35),
+            clock: cfg.get("clock.enabled", false),
+            clockFormat: cfg.get("clock.format", "24h"),
         };
     }
 
@@ -899,6 +901,13 @@ function activate(context) {
     reg("pixelWeather.togglePets", async () => {
         const cfg = provider.cfg();
         await cfg.update("pets.enabled", !cfg.get("pets.enabled", false), vscode.ConfigurationTarget.Global);
+    });
+
+    reg("pixelWeather.toggleClock", async () => {
+        const cfg = provider.cfg();
+        const next = !cfg.get("clock.enabled", false);
+        await cfg.update("clock.enabled", next, vscode.ConfigurationTarget.Global);
+        vscode.window.setStatusBarMessage(`Pixel Weather clock dial ${next ? "on" : "off"}`, 2500);
     });
 
     reg("pixelWeather.toggleSound", async () => {

@@ -318,3 +318,24 @@ test("isSpriteFile accepts safe image filenames only", () => {
     assert.equal(S.isSpriteFile("readme.txt"), false);
     assert.equal(S.isSpriteFile("../evil.png"), false);
 });
+
+test("clockHand: the sun is the hand by day, the moon by night", () => {
+    const sr = 7 * 60, ss = 18 * 60; // an 11-hour day, a 13-hour night
+    assert.deepEqual(S.clockHand(sr, sr, ss), { day: true, q: 0 });
+    assert.equal(S.clockHand(12.5 * 60, sr, ss).q, 0.5);
+    assert.equal(S.clockHand(ss, sr, ss).day, false);
+    assert.equal(S.clockHand(ss, sr, ss).q, 0);
+    const midnight = S.clockHand(0, sr, ss);
+    assert.equal(midnight.day, false);
+    assert.ok(Math.abs(midnight.q - 6 / 13) < 1e-9, "midnight is 6 of 13 night hours in");
+    assert.ok(S.clockHand(sr - 1, sr, ss).q < 1, "just before sunrise the moon is nearly set");
+});
+
+test("clockHourQ: hours land on the half they belong to", () => {
+    const sr = 7 * 60, ss = 18 * 60;
+    assert.equal(S.clockHourQ(7, sr, ss - sr), 0);
+    assert.equal(S.clockHourQ(18, sr, ss - sr), 1);
+    assert.ok(S.clockHourQ(21, sr, ss - sr) > 1, "night hours are off the day half");
+    assert.ok(Math.abs(S.clockHourQ(0, ss, 1440 - (ss - sr)) - 6 / 13) < 1e-9);
+    assert.equal(S.clockHourQ(7, ss, 1440 - (ss - sr)), 1);
+});

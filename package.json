@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.5.6",
+  "version": "1.5.7",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -136,6 +136,11 @@
         "category": "Pixel Weather"
       },
       {
+        "command": "pixelWeather.toggleClock",
+        "title": "Toggle Clock Dial",
+        "category": "Pixel Weather"
+      },
+      {
         "command": "pixelWeather.toggleSound",
         "title": "Toggle Ambient Sound",
         "category": "Pixel Weather",
@@ -227,6 +232,11 @@
           "command": "pixelWeather.exportPng",
           "when": "view == pixelWeather.scene",
           "group": "more@5"
+        },
+        {
+          "command": "pixelWeather.toggleClock",
+          "when": "view == pixelWeather.scene",
+          "group": "more@6"
         },
         {
           "command": "pixelWeather.moveToPanel",
@@ -427,6 +437,18 @@
           ],
           "default": "auto",
           "description": "How much the scene animates. Lower settings save battery and help if motion or flashing bothers you."
+        },
+        "pixelWeather.clock.enabled": {
+          "type": "boolean",
+          "default": false,
+          "markdownDescription": "Turn the sky into a 24-hour clock dial. Hour marks run along the top border; the sun is the hand from sunrise to sunset and the moon from sunset to sunrise, both on the same arc. Toggle it from the view menu with **Toggle Clock Dial**."
+        },
+        "pixelWeather.clock.format": {
+          "type": "string",
+          "enum": ["24h", "12h"],
+          "enumDescriptions": ["Hours 00 to 23", "Hours 1 to 12: twelve for the sun, twelve for the moon"],
+          "default": "24h",
+          "description": "How the clock dial labels its hours."
         },
         "pixelWeather.showInfo": {
           "type": "boolean",
