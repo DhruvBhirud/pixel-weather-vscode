@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.2
+
+- Fixed hats, scarves, ponchos and held items changing size and jumping when a pet's
+  animation frame adds effects around its head, such as Zenitsu's lightning. Accessories
+  now keep one size and position across frames.
+
 ## 1.6.1
 
 - Added **Anime › One Piece** under **Add a Pet…** with 13 built-in offline characters: all
