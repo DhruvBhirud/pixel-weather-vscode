@@ -631,6 +631,10 @@ class WeatherProvider {
 <script nonce="${nonce}" src="${src("astro.js")}"></script>
 <script nonce="${nonce}" src="${src("audio.js")}"></script>
 <script nonce="${nonce}" src="${src("scene.js")}"></script>
+<script nonce="${nonce}" src="${src("mascots/ai.js")}"></script>
+<script nonce="${nonce}" src="${src("mascots/anime/demonslayer.js")}"></script>
+<script nonce="${nonce}" src="${src("mascots/anime/onepiece.js")}"></script>
+<script nonce="${nonce}" src="${src("mascots/memes.js")}"></script>
 <script nonce="${nonce}" src="${src("mascots.js")}"></script>
 <script nonce="${nonce}" src="${src("accessories.js")}"></script>
 <script nonce="${nonce}" src="${src("battle.js")}"></script>
@@ -769,24 +773,22 @@ function activate(context) {
             vscode.window.showWarningMessage(`Pixel Weather: you already have ${MAX_PETS} pets. Remove one first.`);
             return;
         }
+        // Top-level packs (AI agents, Memes) come from media/mascots/; Anime groups the
+        // series packs under media/mascots/anime/ plus Pokémon.
         const category = await vscode.window.showQuickPick(
             [
-                {
-                    label: "$(hubot) AI agents",
-                    description: `${MASCOTS.list("ai").length} built in`,
-                    detail: "Claude, Gemini, Muse, ChatGPT, Copilot and more. Work offline; fight with weapons.",
-                    value: "ai",
-                },
-                {
-                    label: "$(smiley) Memes",
-                    description: `${MASCOTS.list("meme").length} built in`,
-                    detail: "Banana Cat, Huh Cat, Spinning Cat, Chipi Cat, Floppa and more. Work offline; each has its own move.",
-                    value: "meme",
-                },
+                ...MASCOTS.packs()
+                    .filter((p) => p.category !== "anime")
+                    .map((p) => ({
+                        label: `$(${p.icon}) ${p.label}`,
+                        description: `${p.count} built in`,
+                        detail: p.detail,
+                        value: p.group,
+                    })),
                 {
                     label: "$(star-full) Anime",
                     description: "by series",
-                    detail: "Pokémon for now. Fight with their own moves.",
+                    detail: `${[...MASCOTS.packs("anime").map((p) => p.label), "Pokémon"].join(", ")}.`,
                     value: "anime",
                 },
             ],
@@ -794,7 +796,8 @@ function activate(context) {
         );
         if (!category) return;
 
-        if (category.value === "ai" || category.value === "meme") {
+        if (category.value !== "anime") {
+            const pack = MASCOTS.packs().find((p) => p.group === category.value);
             const meme = category.value === "meme";
             const pick = await vscode.window.showQuickPick(
                 MASCOTS.list(category.value).map((m) => {
@@ -806,7 +809,7 @@ function activate(context) {
                     };
                 }),
                 {
-                    title: `Add a pet › ${meme ? "Memes" : "AI agents"}`,
+                    title: `Add a pet › ${pack.label}`,
                     placeHolder: meme ? "Pick a meme" : "Pick an AI agent",
                 }
             );
@@ -817,18 +820,12 @@ function activate(context) {
         // Anime: pick the series first.
         const series = await vscode.window.showQuickPick(
             [
-                {
-                    label: "Demon Slayer",
-                    description: `${MASCOTS.list("demonslayer").length} built-in characters`,
-                    detail: "Kamaboko squad, all 9 Hashira, Kanao, Genya, Muzan & Akaza. Works offline.",
-                    value: "demonslayer",
-                },
-                {
-                    label: "One Piece",
-                    description: `${MASCOTS.list("onepiece").length} built-in characters`,
-                    detail: "All 10 Straw Hats plus Ace, Shanks & Law. Works offline.",
-                    value: "onepiece",
-                },
+                ...MASCOTS.packs("anime").map((p) => ({
+                    label: p.label,
+                    description: `${p.count} built-in characters`,
+                    detail: p.detail,
+                    value: p.group,
+                })),
                 {
                     label: "Pokémon",
                     description: "1,025 characters",
@@ -840,8 +837,8 @@ function activate(context) {
         );
         if (!series) return;
 
-        if (series.value === "demonslayer" || series.value === "onepiece") {
-            const label = series.value === "onepiece" ? "One Piece" : "Demon Slayer";
+        if (series.value !== "pokemon") {
+            const label = series.label;
             const pick = await vscode.window.showQuickPick(
                 MASCOTS.list(series.value).map((m) => ({ label: m.label, value: m.key })),
                 {
@@ -928,9 +925,7 @@ function activate(context) {
             list.map((name, i) => {
                 const key = MASCOTS.resolve(name);
                 if (key) {
-                    const grp = MASCOTS.groupOf(key);
-                    const desc = grp === "meme" ? "Meme" : grp === "demonslayer" ? "Anime › Demon Slayer" : grp === "onepiece" ? "Anime › One Piece" : "AI agent";
-                    return { label: MASCOTS.MASCOTS[key].label, description: desc, index: i };
+                    return { label: MASCOTS.MASCOTS[key].label, description: MASCOTS.describe(key), index: i };
                 }
                 return { label: capName(String(name)), description: "Anime › Pokémon", index: i };
             }),

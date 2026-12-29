@@ -42,6 +42,24 @@ test("every alias points at a real mascot", () => {
     for (const [alias, key] of Object.entries(M.ALIASES)) assert.ok(M.MASCOTS[key], alias);
 });
 
+test("packs mirror the Add a Pet menu and own every mascot", () => {
+    const packs = M.packs();
+    assert.deepEqual(packs.map((p) => p.group), ["ai", "demonslayer", "onepiece", "meme"]);
+    assert.deepEqual(M.packs("anime").map((p) => p.label), ["Demon Slayer", "One Piece"]);
+    for (const p of packs) {
+        assert.ok(["ai", "meme", "anime"].includes(p.category), `${p.group} category`);
+        assert.ok(p.label && p.item && p.detail, `${p.group} has menu text`);
+        assert.equal(p.count, M.list(p.group).length, `${p.group} count`);
+        if (p.category !== "anime") assert.ok(p.icon, `${p.group} has a menu icon`);
+    }
+    assert.equal(packs.reduce((n, p) => n + p.count, 0), M.list().length);
+    assert.equal(M.describe("claude"), "AI agent");
+    assert.equal(M.describe("bananacat"), "Meme");
+    assert.equal(M.describe("luffy"), "Anime › One Piece");
+    assert.equal(M.describe("tanjiro"), "Anime › Demon Slayer");
+    assert.equal(M.describe("nope"), "");
+});
+
 test("toDataUrls is a no-op outside the browser", () => {
     assert.deepEqual(M.toDataUrls("claude", 3), []);
 });
