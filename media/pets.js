@@ -191,6 +191,31 @@
         return { x0: w * 0.25, y0: h * 0.35, x1: w * 0.75, y1: h - 1, hx0: w * 0.35, hx1: w * 0.65, w, h };
     }
 
+    /**
+     * Gear sizes that hold still across frames. Effects drawn into a frame (sparks,
+     * lightning, a raised arm) make its box bigger, so sizes come from the smallest box
+     * over all frames, and the head's centre and top from the frame with the narrowest
+     * head. Without this, hats and scarves grow and shrink as the frames swap.
+     */
+    function steadyBox(p) {
+        if (!p.boxes) return null;
+        if (p.steady && p.steady.of === p.boxes) return p.steady;
+        const bs = p.boxes;
+        const head = bs.reduce((m, b) => (b.hx1 - b.hx0 < m.hx1 - m.hx0 ? b : m), bs[0]);
+        const body = bs.reduce((m, b) => (b.x1 - b.x0 < m.x1 - m.x0 ? b : m), bs[0]);
+        p.steady = {
+            of: bs,
+            x0: body.x0,
+            x1: body.x1,
+            bodyH: Math.min(...bs.map((b) => b.y1 + 1 - b.y0)),
+            headW: head.hx1 + 1 - head.hx0,
+            hx0: head.hx0,
+            hx1: head.hx1,
+            y0: Math.max(...bs.map((b) => b.y0)),
+        };
+        return p.steady;
+    }
+
     /** The lowest opaque row over all frames: this row stands on the ground. */
     function footRow(p) {
         if (!p.boxes) return p.nh - 1;
@@ -967,14 +992,19 @@
         const { PS } = scene().size();
         const k = p.w / p.nw; // CSS px per sprite px
         const b = boxOf(p);
+        const sb = steadyBox(p);
         const mapX = (xn) => (flip ? left + p.w - xn * k : left + xn * k);
-        const bodyL = Math.min(mapX(b.x0), mapX(b.x1 + 1));
-        const bodyR = Math.max(mapX(b.x0), mapX(b.x1 + 1));
+        const bx0 = sb ? sb.x0 : b.x0, bx1 = sb ? sb.x1 : b.x1;
+        const bodyL = Math.min(mapX(bx0), mapX(bx1 + 1));
+        const bodyR = Math.max(mapX(bx0), mapX(bx1 + 1));
         const bodyW = bodyR - bodyL;
-        const bodyH = (b.y1 + 1 - b.y0) * k;
-        const headX = (mapX(b.hx0) + mapX(b.hx1 + 1)) / 2;
-        const headW = (b.hx1 + 1 - b.hx0) * k;
-        const headY = top + b.y0 * k;
+        const bodyH = (sb ? sb.bodyH : b.y1 + 1 - b.y0) * k;
+        const hx0 = sb ? sb.hx0 : b.hx0, hx1 = sb ? sb.hx1 : b.hx1;
+        const headX = (mapX(hx0) + mapX(hx1 + 1)) / 2;
+        const headW = (hx1 + 1 - hx0) * k;
+        // Follow a one-pixel walking bob, but not sparks that reach above the head.
+        const headTop = sb ? clamp(b.y0, sb.y0 - 1, sb.y0) : b.y0;
+        const headY = top + headTop * k;
         const front = flip ? 1 : -1; // sprites face left unless flipped
         const a = Math.max(2, Math.round(PS * Math.max(1, cfg.size))); // accessory pixel size
         const mirror = flip ? " scaleX(-1)" : "";
