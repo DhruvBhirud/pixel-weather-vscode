@@ -6,11 +6,11 @@
 
 <p align="center">
   <strong>Turn your VS Code sidebar into a cozy, living pixel-art window onto the real weather outside.</strong><br/>
-  Zero API keys. Zero telemetry. Interactive physics, biomes, retro palettes, ambient audio, and optional anime pets.
+  Zero API keys. Zero telemetry. Interactive physics, biomes, retro palettes, ambient audio, and optional companions.
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.6.3-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.7.0-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -28,7 +28,7 @@
 - **Retro color palettes** — switch from `realistic` or transparent `theme` blending to **Game Boy**, **Sakura**, **PICO-8**, or **Nord**.
 - **Interactive scene** — drag across the sky to blow rain and clouds, sweep snow off the ground, clear gaps in fog, shake trees, squeeze rain clouds, wish on stars, and poke the cabin chimney or campfire.
 - **Optional ambient audio** — synthesized locally with the **Web Audio API** (zero audio files, zero network calls): rain patter, wind, distant thunder, and warm night crickets. Off by default with a one-click title-bar toggle.
-- **Optional anime pets** — keep up to 6 wandering pixel pets that react to weather, greet each other, huddle during storms, hop together under auroras, chase fireflies and leaves, shelter from storms, jump in puddles, and dress for the weather (umbrellas, raincoats, beanies, scarves, sun hats, lanterns), or load your own offline sprites.
+- **Optional companions** — keep up to 6 wandering pixel companions that react to weather, greet each other, huddle during storms, hop together under auroras, chase fireflies and leaves, shelter from storms, jump in puddles, and dress for the weather (umbrellas, raincoats, beanies, scarves, sun hats, lanterns), or load your own offline sprites.
 - **Built for developers** — pin the forecast card with a 12-hour pixel sparkline, save & switch favorite cities, opt in to gentle weather alerts, export crisp PNG snapshots, works offline, and moves anywhere (sidebar, secondary sidebar, or bottom panel).
 
 ---
@@ -148,33 +148,33 @@ scene into a club:
   and a burst of sparkles.
 - The scene dims, **coloured beams** sweep from the ball, spots move across the floor, and
   mirror reflections drift over everything, all on a 120 BPM beat.
-- **Pets gather under the ball and dance**: a hop on every beat, a turn every two, each one
+- **Companions gather under the ball and dance**: a hop on every beat, a turn every two, each one
   glowing in the colour of its beam. Memes throw in their own moves. Fight mode pauses
   while the party is on.
 - With ambient sound on, a **club beat** plays in time with the lights (kick, hi-hat, clap,
   bass), made in the browser like the rest of the sound.
 - Colours change at most twice a second and there is no full-screen flash. With reduced
-  motion the lights change every four beats and the pets hop every other beat.
+  motion the lights change every four beats and the companions hop every other beat.
 
-## Pets (Optional)
+## Companions (Optional)
 
-Off by default. Enable with `pixelWeather.pets.enabled` or via the view title bar `…` menu:
+Off by default. Enable with `pixelWeather.companions.enabled` or via the view title bar `…` menu:
 
-- `Pixel Weather: Add a Pet…` — first pick a category, then a name (up to 6 pets):
+- `Pixel Weather: Add a Companion…` — first pick a category, then a name (up to 6 companions):
   - **AI agents**: the 12 built-in mascots, each with the weapon it fights with.
   - **Memes**: 10 built-in pixel takes on famous animal memes, each with its own move.
   - **Anime**: pick a series, then a character. **Pokémon** is the only series for now:
     the full list of 1,025 characters, searchable by name or number (`#25`), with an option
     to type a name. The list is cached for a month, so it also works offline once loaded.
-- `Pixel Weather: Remove a Pet…`
-- `Pixel Weather: Toggle Anime Pets`
-- `Pixel Weather: Toggle Pet Fight Mode`
+- `Pixel Weather: Remove a Companion…`
+- `Pixel Weather: Toggle Companions`
+- `Pixel Weather: Toggle Companion Fight Mode`
 
-Pets wander, rest, sleep at night, leave trails in snow, jump when startled by lightning, greet neighbors (`♥` / `♪`), huddle in thunderstorms or cold snow, hop together under auroras (`✨`), and chase fireflies and falling leaves. Click to wake/play or drag to pick them up.
+Companions wander, rest, sleep at night, leave trails in snow, jump when startled by lightning, greet neighbors (`♥` / `♪`), huddle in thunderstorms or cold snow, hop together under auroras (`✨`), and chase fireflies and falling leaves. Click to wake/play or drag to pick them up.
 
 ### Weather and biome behaviour
 
-| When | What pets do |
+| When | What companions do |
 | --- | --- |
 | Thunderstorm, hail or heavy rain | Run for the cabin or tent (in lightning they avoid trees), or under a tree; huddle together if there is no shelter |
 | Light or moderate rain, or wet puddles after rain | Jump in puddles to splash |
@@ -192,7 +192,7 @@ Pets wander, rest, sleep at night, leave trails in snow, jump when startled by l
 
 | Weather | Accessory |
 | --- | --- |
-| Rain | An umbrella (each pet has its own colour), tilted by the wind; blown inside out in gusts over 30 km/h |
+| Rain | An umbrella (each companion has its own colour), tilted by the wind; blown inside out in gusts over 30 km/h |
 | Storm or rain in strong wind | A yellow sou'wester and raincoat |
 | Hail | A hard hat |
 | Cold or snow | A knitted beanie and a scarf |
@@ -205,10 +205,10 @@ mascots and character sprites alike.
 
 ### Fight mode
 
-Turn on `pixelWeather.pets.fight` (or **Toggle Pet Fight Mode**) with two or more pets and
+Turn on `pixelWeather.companions.fight` (or **Toggle Companion Fight Mode**) with two or more companions and
 they battle:
 
-- Each pet has an **HP bar** and attacks the nearest rival; faster pets attack more often.
+- Each companion has an **HP bar** and attacks the nearest rival; faster companions attack more often.
 - **Anime characters** fight with moves from their own types (Thunderbolt, Flamethrower,
   Water Gun, Ice Beam, Shadow Ball, Earthquake and so on), with HP, attack, defence and speed
   from their base stats. Type matchups apply: "Super effective!" and "Not very effective".
@@ -232,15 +232,15 @@ they battle:
   wind boosts flying, and fog makes attacks miss.
 - **Hits land with weight**: a short freeze frame on impact, knockback, camera shake, a
   pale bar showing the damage just taken, critical hits (1 in 16, 1.5x), and dodges that
-  favour the faster pet. Big moves wind up first, and a pet low on HP can unleash one
+  favour the faster companion. Big moves wind up first, and a companion low on HP can unleash one
   **super move** per round.
 - **Rounds play out like a film**: letterbox bars and "ROUND 1", "FIGHT!"; the finishing blow
   flashes the screen, shows "K.O.!" and plays in slow motion; the winner celebrates under
-  confetti. Knocked-out pets stay down until the next round.
+  confetti. Knocked-out companions stay down until the next round.
 - **Respawn countdown**: after each round a "Next round in 15s" bar appears with a **Skip**
-  button. Change the wait with `pixelWeather.pets.respawnSeconds` (0 to 600).
+  button. Change the wait with `pixelWeather.companions.respawnSeconds` (0 to 600).
 - **HUD language**: switch it with the **अ/A** button in the corner of the fight, **Fight
-  Language…** in the view's `…` menu, or `pixelWeather.pets.fightLanguage`. It writes the banners, countdown and
+  Language…** in the view's `…` menu, or `pixelWeather.companions.fightLanguage`. It writes the banners, countdown and
   damage words in Devanagari, Hinglish style: the English words, spelled out in Hindi,
   Marathi or Sanskrit orthography, with Devanagari digits and the matching Tiro Devanagari
   font (bundled, works offline):
@@ -254,8 +254,8 @@ they battle:
   | Super effective | Super effective! | सुपर इफेक्टिव! | सुपर इफेक्टिव्ह! | सुपर् इफेक्टिव्! |
   | Skip | Skip | स्किप | स्किप | स्किप् |
 
-  Pet and move names are not changed.
-- Drag a pet out of the fight to save it.
+  Companion and move names are not changed.
+- Drag a companion out of the fight to save it.
 
 ### AI mascots
 
@@ -297,7 +297,7 @@ Nicknames work too: `banana cat`, `maxwell`, `big floppa`, `pedro`, `moo deng`, 
 
 ### Custom sprites
 
-Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any folder containing `.gif`, `.png`, or `.webp` images — no network calls needed.
+Prefer offline custom sprites? Point `pixelWeather.companions.localFolder` to any folder containing `.gif`, `.png`, or `.webp` images — no network calls needed.
 
 *(Anime character sprites are loaded at runtime from a community repository on GitHub and are not bundled with the extension.)*
 
@@ -321,21 +321,21 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 | `pixelWeather.showInfo` | `true` | Show temperature, condition, and location overlay |
 | `pixelWeather.clock.enabled` | `false` | Show the clock dial: the sun and moon are the hand |
 | `pixelWeather.clock.format` | `24h` | Clock dial labels: `24h` or `12h` |
-| `pixelWeather.party.enabled` | `false` | Party mode: disco ball, club lights, dancing pets |
+| `pixelWeather.party.enabled` | `false` | Party mode: disco ball, club lights, dancing companions |
 | `pixelWeather.statusBar` | `true` | Show current temperature in the status bar |
 | `pixelWeather.alerts.enabled` | `false` | Gentle heads-up alerts (upcoming rain/snow, high UV, poor AQI, Kp ≥ 5 aurora) |
 | `pixelWeather.sound.enabled` | `false` | Procedural Web Audio ambient soundscape |
 | `pixelWeather.sound.volume` | `0.35` | Ambient audio volume (0–1) |
 | `pixelWeather.forceWeather` | `auto` | Pin a specific weather type |
 | `pixelWeather.forceTime` | `auto` | Pin a specific time of day |
-| `pixelWeather.pets.enabled` | `false` | Show anime pets in the scene |
-| `pixelWeather.pets.fight` | `false` | Fight mode: pets battle with HP bars, moves and weapons |
-| `pixelWeather.pets.respawnSeconds` | `15` | Fight mode: wait before the next round (a Skip button starts it at once) |
-| `pixelWeather.pets.fightLanguage` | `english` | Fight HUD language: `english`, `hindi`, `marathi`, or `sanskrit` |
-| `pixelWeather.pets.names` | `["25"]` | Up to 6 pet names or numbers |
-| `pixelWeather.pets.altColors` | `false` | Use alternate color variants |
-| `pixelWeather.pets.size` | `1` | Sprite scale (0.5–3) |
-| `pixelWeather.pets.localFolder` | `""` | Optional local folder for offline custom `.gif`/`.png`/`.webp` sprites |
+| `pixelWeather.companions.enabled` | `false` | Show companions in the scene |
+| `pixelWeather.companions.fight` | `false` | Fight mode: companions battle with HP bars, moves and weapons |
+| `pixelWeather.companions.respawnSeconds` | `15` | Fight mode: wait before the next round (a Skip button starts it at once) |
+| `pixelWeather.companions.fightLanguage` | `english` | Fight HUD language: `english`, `hindi`, `marathi`, or `sanskrit` |
+| `pixelWeather.companions.names` | `["25"]` | Up to 6 companion names or numbers |
+| `pixelWeather.companions.altColors` | `false` | Use alternate color variants |
+| `pixelWeather.companions.size` | `1` | Sprite scale (0.5–3) |
+| `pixelWeather.companions.localFolder` | `""` | Optional local folder for offline custom `.gif`/`.png`/`.webp` sprites |
 
 ---
 
@@ -346,7 +346,7 @@ Prefer offline custom sprites? Point `pixelWeather.pets.localFolder` to any fold
 - **Auto biome**: elevation samples around the location and its past climate come from `open-meteo.com`, at most once every six months per place.
 - **Aurora**: only above 45° latitude, the live Kp index is read from NOAA (`services.swpc.noaa.gov`).
 - **Ambient audio**: synthesized locally via the Web Audio API — zero external requests.
-- **Anime pets** *(only when enabled and without `localFolder`)*: names resolve once via `pokeapi.co` (cached); sprites load from `raw.githubusercontent.com`.
+- **Companions** *(only when enabled and without `localFolder`)*: names resolve once via `pokeapi.co` (cached); sprites load from `raw.githubusercontent.com`.
 - No telemetry, no analytics, no tracking.
 
 ---
@@ -360,11 +360,11 @@ code --install-extension pixel-weather-live-<version>.vsix
 python tools/make_icon.py    # regenerate media/icon.png (optional)
 ```
 
-Built-in pets are split into packs under `media/mascots/`, laid out like the Add a Pet
+Built-in companions are split into packs under `media/mascots/`, laid out like the Add a Companion
 menu: `ai.js`, `memes.js` and `anime/<series>.js`. A pack holds everything about its
 characters: the pixel art, aliases, menu text, how each one fights (`fighters`, read by
-`battle.js`) and any signature moves (`acts`, run by `pets.js`). `media/mascots.js` merges
-the packs and holds the lookup helpers; `battle.js` and `pets.js` stay generic. To add a pack, create the file, then list it in three places:
+`battle.js`) and any signature moves (`acts`, run by `companions.js`). `media/mascots.js` merges
+the packs and holds the lookup helpers; `battle.js` and `companions.js` stay generic. To add a pack, create the file, then list it in three places:
 the `require` list in `media/mascots.js`, the webview script tags in `extension.js`
 (before `mascots.js`) and `INCLUDE` in `tools/build_vsix.py`. The menus read each pack's
 label, detail and count, so they need no change.
@@ -383,7 +383,7 @@ git push origin v1.3.1
 
 ## Legal
 
-Optional online pet characters and sprites belong to their respective owners. No such artwork is bundled; online sprites load at runtime only when enabled. Pokémon is a trademark of Nintendo, Creatures and GAME FREAK; the series name is used only to label the menu.
+Optional online companion characters and sprites belong to their respective owners. No such artwork is bundled; online sprites load at runtime only when enabled. Pokémon is a trademark of Nintendo, Creatures and GAME FREAK; the series name is used only to label the menu.
 
 The built-in AI mascots are original pixel art made for this extension, inspired by the
 assistants they are named after. Claude, Gemini, Muse, ChatGPT, Copilot, Ollama, DeepSeek,

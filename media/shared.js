@@ -235,7 +235,7 @@
      * identifier ("mr-mime", "nidoran-f", "25"). Returns ""
      * when nothing usable is left.
      */
-    function normalizePetName(input) {
+    function normalizeCompanionName(input) {
         let s = String(input == null ? "" : input).trim().toLowerCase();
         s = s.replace(/♀/g, "-f").replace(/♂/g, "-m");
         s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, ""); // Flabébé -> flabebe
@@ -248,7 +248,7 @@
      * Sprite URLs from the community sprite repository, best first: Black/White
      * animated GIF, Showdown animated GIF, then the static front sprite.
      */
-    function petSpriteUrls(id, alt) {
+    function companionSpriteUrls(id, alt) {
         const base = "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon";
         const sh = alt ? "shiny/" : "";
         return [
@@ -487,7 +487,7 @@
         return out;
     }
 
-    /** Check whether a filename is a safe local pet sprite image. */
+    /** Check whether a filename is a safe local companion sprite image. */
     function isSpriteFile(name) {
         return /\.(gif|png|webp)$/i.test(String(name || "")) && !/[\\/]/.test(String(name || ""));
     }
@@ -537,8 +537,8 @@
         parseKp,
         auroraStrength,
         auroraLevel,
-        normalizePetName,
-        petSpriteUrls,
+        normalizeCompanionName,
+        companionSpriteUrls,
         biomeFor,
         terrainPoints,
         terrainFacts,

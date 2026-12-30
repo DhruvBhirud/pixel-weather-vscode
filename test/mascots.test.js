@@ -42,7 +42,7 @@ test("every alias points at a real mascot", () => {
     for (const [alias, key] of Object.entries(M.ALIASES)) assert.ok(M.MASCOTS[key], alias);
 });
 
-test("packs mirror the Add a Pet menu and own every mascot", () => {
+test("packs mirror the Add a Companion menu and own every mascot", () => {
     const packs = M.packs();
     assert.deepEqual(packs.map((p) => p.group), ["ai", "demonslayer", "onepiece", "meme"]);
     assert.deepEqual(M.packs("anime").map((p) => p.label), ["Demon Slayer", "One Piece"]);
@@ -69,14 +69,14 @@ test("each pack's fighters are its own mascots, and every mascot can fight", () 
 test("meme moves run through their pack's act hooks", () => {
     const jumps = [];
     const api = { jump: (p, power) => jumps.push(power) };
-    const pet = { lift: 0, dir: 1, shiver: 0 };
-    M.act("pop").start(pet, api);
-    M.act("cry").start(pet, api);
+    const companion = { lift: 0, dir: 1, shiver: 0 };
+    M.act("pop").start(companion, api);
+    M.act("cry").start(companion, api);
     assert.deepEqual(jumps, [90]);
-    assert.equal(pet.shiver, 2.2);
+    assert.equal(companion.shiver, 2.2);
     const a = { t: 0, life: 1.6, flipT: 0 };
-    M.act("sideeye").tick(pet, a, 0.1, api);
-    assert.equal(pet.dir, -1);
+    M.act("sideeye").tick(companion, a, 0.1, api);
+    assert.equal(companion.dir, -1);
     assert.ok(Math.abs(M.act("spin").pose({ t: 0.2, life: 1.5 }).sx) >= 0.12);
     assert.equal(M.act("cry").rate({ rain: 0.5 }), 0.2);
     assert.equal(M.act("cry").rate({ rain: 0 }), 0.07);

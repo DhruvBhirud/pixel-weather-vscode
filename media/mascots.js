@@ -1,8 +1,8 @@
-// Pixel Weather — built-in mascot pets: the registry.
+// Pixel Weather — built-in mascot companions: the registry.
 // The characters live in packs under media/mascots/, one file per category, laid out
-// like the Add a Pet menu: ai.js, memes.js and anime/<series>.js. This file merges
+// like the Add a Companion menu: ai.js, memes.js and anime/<series>.js. This file merges
 // them and owns the grid format and the lookup helpers. Pokémon are not here: their
-// sprites load from GitHub (pets.js).
+// sprites load from GitHub (companions.js).
 // Shared by the extension host (names, validation) and the webview (rendering).
 (function (root, factory) {
     if (typeof module === "object" && module.exports) {
@@ -19,18 +19,18 @@
 
     /**
      * A pack: { group, category, label, item, icon?, detail, mascots, aliases }.
-     *   group: the id stored with each pet ("ai", "meme", "demonslayer", ...).
-     *   category: the Add a Pet entry it sits under ("ai", "meme" or "anime"); anime
+     *   group: the id stored with each companion ("ai", "meme", "demonslayer", ...).
+     *   category: the Add a Companion entry it sits under ("ai", "meme" or "anime"); anime
      *     packs are the series listed under Anime.
-     *   label / detail: menu text. item: how one pet is described ("Anime › One Piece").
+     *   label / detail: menu text. item: how one companion is described ("Anime › One Piece").
      *   fighters: per mascot, how it fights in fight mode (read by battle.js).
-     *   acts: optional signature moves by name (memes.js), run by pets.js.
+     *   acts: optional signature moves by name (memes.js), run by companions.js.
      * A mascot in a pack:
      *   label: shown in pickers and tooltips.
      *   frames: one or two grids; with one grid the second frame is generated
      *     (a one-pixel bob), so walkers step and floaters hover. Each grid row is one
      *     pixel row; "." is transparent and every other character is a key into the
-     *     palette. Sprites face left (pets.js flips them when walking right).
+     *     palette. Sprites face left (companions.js flips them when walking right).
      *   float: true for characters that hover instead of walking on legs.
      *   halo: true for dark characters; a soft light edge keeps them visible against
      *     dark ground, buildings and night skies.

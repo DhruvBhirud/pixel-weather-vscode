@@ -207,8 +207,8 @@ body {
     cursor: grabbing;
 }
 
-/* Pets sit on top of the canvas, under the info overlay. */
-.pets {
+/* Companions sit on top of the canvas, under the info overlay. */
+.companions {
     position: absolute;
     inset: 0;
     overflow: hidden;
@@ -216,7 +216,7 @@ body {
     z-index: 1;
 }
 
-.pet {
+.companion {
     position: absolute;
     left: 0;
     top: 0;
@@ -228,16 +228,16 @@ body {
     -webkit-user-drag: none;
 }
 
-.pet.held {
+.companion.held {
     cursor: grabbing;
     filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.45));
 }
 
-.pet.sleeping {
+.companion.sleeping {
     filter: brightness(0.8);
 }
 
-.pet-bubble {
+.companion-bubble {
     position: absolute;
     left: 0;
     top: 0;
@@ -249,8 +249,8 @@ body {
     white-space: nowrap;
 }
 
-/* Pet accessories (accessories.js): drawn over the pet, never catch the pointer. */
-.pet-gear {
+/* Companion accessories (accessories.js): drawn over the companion, never catch the pointer. */
+.companion-gear {
     position: absolute;
     left: 0;
     top: 0;
@@ -260,16 +260,16 @@ body {
 }
 
 /* The umbrella tilts around the paw that holds it. */
-.pet-gear.gear-hand {
+.companion-gear.gear-hand {
     transform-origin: 50% 100%;
 }
 
-.pet-gear.gear-side {
+.companion-gear.gear-side {
     filter: drop-shadow(0 0 3px rgba(255, 210, 110, 0.85));
 }
 
 /* Fight mode (battle.js): HP bars, damage numbers, effects layer. */
-.pet-hp {
+.companion-hp {
     position: absolute;
     left: 0;
     top: 0;
@@ -280,7 +280,7 @@ body {
     display: none;
 }
 
-.pet-hp > div {
+.companion-hp > div {
     position: absolute;
     left: 0;
     top: 0;
@@ -289,12 +289,12 @@ body {
 }
 
 /* The pale part shows damage just taken, then shrinks to the real HP. */
-.pet-hp-lag {
+.companion-hp-lag {
     background: #f5f5f5;
     opacity: 0.85;
 }
 
-.pet-float {
+.companion-float {
     position: absolute;
     left: 0;
     top: 0;
@@ -305,7 +305,7 @@ body {
     pointer-events: none;
 }
 
-.pets-fx {
+.companions-fx {
     position: absolute;
     left: 0;
     top: 0;
@@ -313,28 +313,28 @@ body {
     image-rendering: pixelated;
 }
 
-.pet.hit {
+.companion.hit {
     filter: brightness(2.2) saturate(0.4);
 }
 
-.pet.ko {
+.companion.ko {
     opacity: 0.55;
     filter: grayscale(0.7);
 }
 
-.pet-float.big {
+.companion-float.big {
     font-size: 13px;
 }
 
-.pet.revive {
+.companion.revive {
     filter: brightness(1.8) drop-shadow(0 0 4px rgba(255, 246, 160, 0.95));
 }
 
-.pet.winner {
+.companion.winner {
     filter: drop-shadow(0 0 3px rgba(255, 216, 74, 0.9));
 }
 
-/* Fight HUD languages (pixelWeather.pets.fightLanguage): Tiro Devanagari, one cut per
+/* Fight HUD languages (pixelWeather.companions.fightLanguage): Tiro Devanagari, one cut per
    language for its own letter forms. Subset to Devanagari and basic Latin; SIL OFL 1.1,
    see media/fonts/OFL.txt. */
 @font-face {
@@ -357,19 +357,19 @@ body {
 
 .lang-hindi .fight-banner,
 .lang-hindi .fight-wait,
-.pet-float.lang-hindi {
+.companion-float.lang-hindi {
     font-family: "Tiro Devanagari Hindi", "Nirmala UI", "Mangal", serif;
 }
 
 .lang-marathi .fight-banner,
 .lang-marathi .fight-wait,
-.pet-float.lang-marathi {
+.companion-float.lang-marathi {
     font-family: "Tiro Devanagari Marathi", "Nirmala UI", "Mangal", serif;
 }
 
 .lang-sanskrit .fight-banner,
 .lang-sanskrit .fight-wait,
-.pet-float.lang-sanskrit {
+.companion-float.lang-sanskrit {
     font-family: "Tiro Devanagari Sanskrit", "Nirmala UI", "Mangal", serif;
 }
 
@@ -384,7 +384,7 @@ body {
     font-size: 12px;
 }
 
-.pet-float:not(.lang-english) {
+.companion-float:not(.lang-english) {
     font-size: 11px;
 }
 

@@ -115,9 +115,9 @@ test("critical hits deal 1.5x; dodges favour the faster fighter; big moves wind 
     assert.ok(B.windUp({ power: 40, super: true }) > B.windUp({ power: 110 }));
 });
 
-/** A headless fight: pets on a flat line, no DOM. */
+/** A headless fight: companions on a flat line, no DOM. */
 function arena(respawn) {
-    const pets = [
+    const companions = [
         { m: { name: "Claude", mascot: "claude" }, x: 30, dir: 1, lift: 0 },
         { m: { name: "pikachu", types: ["electric"], stats: { hp: 35, atk: 55, def: 45, spd: 90 } }, x: 70, dir: -1, lift: 0 },
     ];
@@ -132,14 +132,14 @@ function arena(respawn) {
         name: (p) => p.m.name,
     });
     if (respawn != null) eng.configure({ respawn });
-    return { eng, pets, said };
+    return { eng, companions, said };
 }
 
-const run = (a, secs, step = 0.05) => { for (let t = 0; t < secs; t += step) a.eng.tick(step, a.pets, calm); };
+const run = (a, secs, step = 0.05) => { for (let t = 0; t < secs; t += step) a.eng.tick(step, a.companions, calm); };
 
 test("a round plays intro, fight, slow-motion finish, victory, then a respawn countdown", () => {
     const a = arena(20);
-    a.eng.tick(0.01, a.pets, calm);
+    a.eng.tick(0.01, a.companions, calm);
     assert.equal(a.eng.phase(), "intro");
     assert.equal(a.eng.hud().banner, "ROUND 1");
     run(a, 1.6);
@@ -149,33 +149,33 @@ test("a round plays intro, fight, slow-motion finish, victory, then a respawn co
     // Fight until someone is knocked out (bounded so a bug cannot hang the test).
     const seen = new Set();
     for (let i = 0; i < 4000 && !["victory", "respawn"].includes(a.eng.phase()); i++) {
-        a.eng.tick(0.05, a.pets, calm);
+        a.eng.tick(0.05, a.companions, calm);
         seen.add(a.eng.phase());
         if (a.eng.phase() === "finish") assert.ok(a.eng.speed() < 1, "slow motion or freeze in the finish");
     }
     assert.ok(seen.has("finish"), "went through the finishing blow");
     assert.equal(a.eng.phase(), "victory");
     assert.match(a.eng.hud().banner, /wins!$/);
-    assert.equal(a.pets.filter((p) => p.bt.ko).length, 1);
+    assert.equal(a.companions.filter((p) => p.bt.ko).length, 1);
     run(a, B.TIMING.victory + 0.1);
     assert.equal(a.eng.phase(), "respawn");
     assert.ok(a.eng.hud().countdown >= 19 && a.eng.hud().countdown <= 20);
     run(a, 5);
     assert.equal(a.eng.phase(), "respawn", "still waiting after 5 of 20 s");
-    assert.ok(a.pets.some((p) => p.bt.ko), "the loser stays down while waiting");
+    assert.ok(a.companions.some((p) => p.bt.ko), "the loser stays down while waiting");
 });
 
 test("skip starts the next round at once, everyone back at full HP", () => {
     const a = arena(600);
     run(a, 3);
-    for (let i = 0; i < 4000 && a.eng.phase() !== "respawn"; i++) a.eng.tick(0.05, a.pets, calm);
+    for (let i = 0; i < 4000 && a.eng.phase() !== "respawn"; i++) a.eng.tick(0.05, a.companions, calm);
     assert.equal(a.eng.phase(), "respawn");
     a.eng.skip();
-    a.eng.tick(0.05, a.pets, calm);
+    a.eng.tick(0.05, a.companions, calm);
     assert.equal(a.eng.phase(), "intro");
     assert.equal(a.eng.round(), 2);
     assert.equal(a.eng.hud().banner, "ROUND 2");
-    for (const p of a.pets) {
+    for (const p of a.companions) {
         assert.equal(p.bt.ko, false);
         assert.equal(p.bt.hp, p.bt.max);
     }
@@ -183,16 +183,16 @@ test("skip starts the next round at once, everyone back at full HP", () => {
     run(a, 3);
     assert.equal(a.eng.phase(), "fight");
     a.eng.skip();
-    a.eng.tick(0.05, a.pets, calm);
+    a.eng.tick(0.05, a.companions, calm);
     assert.equal(a.eng.phase(), "fight");
 });
 
-test("fewer than two pets ends the fight and clears it", () => {
+test("fewer than two companions ends the fight and clears it", () => {
     const a = arena();
     run(a, 3);
-    assert.ok(a.pets[0].bt);
-    assert.equal(a.eng.tick(0.05, [a.pets[0]], calm), false);
-    assert.equal(a.pets[0].bt, null);
+    assert.ok(a.companions[0].bt);
+    assert.equal(a.eng.tick(0.05, [a.companions[0]], calm), false);
+    assert.equal(a.companions[0].bt, null);
     assert.equal(a.eng.phase(), "intro");
 });
 
@@ -219,8 +219,8 @@ test("fight HUD wording: English by default, English words in Devanagari for the
 test("the engine speaks the configured language", () => {
     const a = arena(5);
     a.eng.configure({ lang: "marathi" });
-    a.eng.reset(a.pets);
-    a.eng.tick(0.01, a.pets, calm);
+    a.eng.reset(a.companions);
+    a.eng.tick(0.01, a.companions, calm);
     assert.equal(a.eng.hud().banner, "राऊंड १");
     assert.equal(a.eng.hud().lang, "marathi");
     assert.equal(a.eng.text("skip"), "स्किप");

@@ -1,8 +1,8 @@
-// Pixel Weather — pet fight mode.
-// With two or more pets and fight mode on, the pets battle: each has HP, attacks the
+// Pixel Weather — companion fight mode.
+// With two or more companions and fight mode on, the companions battle: each has HP, attacks the
 // nearest rival on a cooldown set by its speed, and is knocked out at 0 HP. Rounds are
 // staged like a film (see the engine): an intro, the fight, a slow-motion finishing
-// blow, the winner's celebration, then a countdown to the next round that can be skipped. Character pets fight with moves from their types and their base stats;
+// blow, the winner's celebration, then a countdown to the next round that can be skipped. Character companions fight with moves from their types and their base stats;
 // the AI mascots fight with weapons. The weather joins in: rain powers up water moves
 // and dampens fire, sun does the opposite, snow sharpens ice, fog makes attacks miss.
 // The rules (moves, matchups, damage) are pure and shared with the node tests; the
@@ -99,7 +99,7 @@
     /**
      * Built-in mascots fight with what their pack gives them (`fighters` in
      * media/mascots/<pack>.js): a weapon (accessories.js draws it), a defending
-     * type, stats, moves. Character pets fight with moves from their types instead.
+     * type, stats, moves. Character companions fight with moves from their types instead.
      */
     const AGENTS = (MASCOTS && MASCOTS.FIGHTERS) || {};
 
@@ -147,7 +147,7 @@
 
     const DEFAULT_STATS = { hp: 60, atk: 60, def: 60, spd: 60 };
 
-    /** How a pet fights: its types, stats and moves. `m` is the pet entry from the host. */
+    /** How a companion fights: its types, stats and moves. `m` is the companion entry from the host. */
     function fighterFor(m) {
         const agent = m && m.mascot && AGENTS[m.mascot];
         if (agent) return { types: [agent.type], stats: agent.stats, moves: agent.moves, weapon: agent.weapon };
@@ -162,7 +162,7 @@
         return Math.round(stats.hp * 2 + 60);
     }
 
-    /** Seconds between attacks: faster pets attack more often. */
+    /** Seconds between attacks: faster companions attack more often. */
     function cooldown(stats) {
         return clamp(3.2 - stats.spd / 70, 1.1, 3.0);
     }
@@ -222,9 +222,9 @@
     // ---------- fight HUD wording ----------
     // English by default. The Hindi, Marathi and Sanskrit options keep the English words but
     // write them in Devanagari, the way Hinglish is typed ("K.O." -> "के.ओ.", "FIGHT!" ->
-    // "फाइट!"), with Devanagari digits (pixelWeather.pets.fightLanguage). Each follows its
+    // "फाइट!"), with Devanagari digits (pixelWeather.companions.fightLanguage). Each follows its
     // own spelling habits: Marathi long vowels and व्ह for "v" (राऊंड, इफेक्टिव्ह), and
-    // Sanskrit-style halant endings and class nasals (राउण्ड्, फाइट्). Pet and move names
+    // Sanskrit-style halant endings and class nasals (राउण्ड्, फाइट्). Companion and move names
     // stay as they are.
     const LANGS = ["english", "hindi", "marathi", "sanskrit"];
     const STRINGS = {
@@ -381,7 +381,7 @@
             return ms[Math.floor(Math.random() * ms.length)];
         }
 
-        /** A number or word that rises from a pet's head; the webview follows the pet with it. */
+        /** A number or word that rises from a companion's head; the webview follows the companion with it. */
         function float(p, text, color, big) {
             const row = floats.filter((f) => f.p === p).length % 3; // stack, don't overlap
             floats.push({ id: ++floatId, p, text, color, row, t: 0, big: !!big });

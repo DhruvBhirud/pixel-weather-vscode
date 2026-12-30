@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.0
+
+- **Breaking:** Renamed **pets / anime pets** to **Companions** throughout the extension:
+  - File `media/pets.js` → `media/companions.js`
+  - Settings `pixelWeather.pets.*` → `pixelWeather.companions.*`
+  - Commands `pixelWeather.addCompanion`, `pixelWeather.removeCompanion`, `pixelWeather.toggleCompanions`, and **Toggle Companion Fight Mode**
+  - State keys (`pixelWeather.companionIds`, `pixelWeather.companionCatalogue`), globals (`PW_COMPANIONS`), DOM/CSS classes, documentation, and tests.
+  - **Anime** remains as a category under **Add a Companion…**.
+
 ## 1.6.3
 
 - Enhanced all 13 **One Piece** built-in characters (`media/mascots/anime/onepiece.js`)

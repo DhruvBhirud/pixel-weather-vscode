@@ -1,15 +1,15 @@
-// Pixel Weather — pet accessories.
-// Small pixel-art items the pets wear for the weather: hats, an umbrella, a raincoat,
+// Pixel Weather — companion accessories.
+// Small pixel-art items the companions wear for the weather: hats, an umbrella, a raincoat,
 // a scarf and a lantern. Grids work like the mascot sprites ("." is transparent, other
-// characters are palette keys); "c" and "d" are the pet's own colour and its shade, so
-// every pet gets its own umbrella, beanie and scarf. Shared with the node tests.
+// characters are palette keys); "c" and "d" are the companion's own colour and its shade, so
+// every companion gets its own umbrella, beanie and scarf. Shared with the node tests.
 (function (root, factory) {
     if (typeof module === "object" && module.exports) module.exports = factory();
     else root.PW_GEAR = factory();
 })(typeof self !== "undefined" ? self : this, function () {
     "use strict";
 
-    // Per-pet colours: [main, shade].
+    // Per-companion colours: [main, shade].
     const COLORS = [
         ["#E0453A", "#A82C24"],
         ["#3A7BE0", "#2556A8"],
@@ -37,7 +37,7 @@
 
     /**
      * slot: where it goes. head = on top of the head, hand = held up above it,
-     *   side = held at the front, neck and body are generated to fit the pet.
+     *   side = held at the front, neck and body are generated to fit the companion.
      * weapon items (fight mode) point left, like the sprites, and `origin` is the grip:
      *   the CSS transform-origin they swing around.
      */
@@ -282,19 +282,19 @@
     }
 
     /**
-     * What a pet wears now. `env` is the scene's weather; `pet` carries the pet's state
+     * What a companion wears now. `env` is the scene's weather; `companion` carries the companion's state
      * (sleeping, floating, the biome's cold threshold). Returns item names by slot.
      * Kept free of the DOM so it can be unit-tested.
      */
-    function choose(env, pet) {
+    function choose(env, companion) {
         const out = { head: null, hand: null, side: null, neck: false, body: false };
         const temp = env.tempC == null ? 12 : env.tempC;
-        const cold = temp <= (pet.coldAt == null ? 3 : pet.coldAt) || env.snow > 0.3;
+        const cold = temp <= (companion.coldAt == null ? 3 : companion.coldAt) || env.snow > 0.3;
         const wind = Math.abs(env.wind || 0);
         const wet = Math.max(env.rain || 0, (env.drizzle || 0) * 0.4);
         const stormy = (env.thunder || 0) > 0.3 || wet > 0.8;
 
-        if (pet.sleeping) {
+        if (companion.sleeping) {
             out.head = "nightcap";
             out.neck = cold;
             return out;
@@ -305,7 +305,7 @@
             if (stormy || wind > 42) {
                 // Too wild for an umbrella: raincoat and sou'wester.
                 out.head = "rainHat";
-                out.body = !pet.float;
+                out.body = !companion.float;
             } else {
                 out.hand = wind > 30 ? "umbrellaFlipped" : "umbrella";
             }

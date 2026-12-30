@@ -159,29 +159,29 @@ test("auroraLevel turns strong Kp into a storm level above 1", () => {
     assert.equal(S.auroraLevel(0.5, null), 0.5, "no Kp, no storm");
 });
 
-test("normalizePetName handles the awkward names", () => {
-    assert.equal(S.normalizePetName("Pikachu"), "pikachu");
-    assert.equal(S.normalizePetName("  Mr. Mime "), "mr-mime");
-    assert.equal(S.normalizePetName("Farfetch'd"), "farfetchd");
-    assert.equal(S.normalizePetName("Nidoran♀"), "nidoran-f");
-    assert.equal(S.normalizePetName("Nidoran♂"), "nidoran-m");
-    assert.equal(S.normalizePetName("Flabébé"), "flabebe");
-    assert.equal(S.normalizePetName("Type: Null"), "type-null");
-    assert.equal(S.normalizePetName("tapu koko"), "tapu-koko");
-    assert.equal(S.normalizePetName("25"), "25");
-    assert.equal(S.normalizePetName("<script>"), "");
-    assert.equal(S.normalizePetName(""), "");
-    assert.equal(S.normalizePetName(null), "");
+test("normalizeCompanionName handles the awkward names", () => {
+    assert.equal(S.normalizeCompanionName("Pikachu"), "pikachu");
+    assert.equal(S.normalizeCompanionName("  Mr. Mime "), "mr-mime");
+    assert.equal(S.normalizeCompanionName("Farfetch'd"), "farfetchd");
+    assert.equal(S.normalizeCompanionName("Nidoran♀"), "nidoran-f");
+    assert.equal(S.normalizeCompanionName("Nidoran♂"), "nidoran-m");
+    assert.equal(S.normalizeCompanionName("Flabébé"), "flabebe");
+    assert.equal(S.normalizeCompanionName("Type: Null"), "type-null");
+    assert.equal(S.normalizeCompanionName("tapu koko"), "tapu-koko");
+    assert.equal(S.normalizeCompanionName("25"), "25");
+    assert.equal(S.normalizeCompanionName("<script>"), "");
+    assert.equal(S.normalizeCompanionName(""), "");
+    assert.equal(S.normalizeCompanionName(null), "");
 });
 
-test("petSpriteUrls lists animated sprites first, then the static one", () => {
-    const urls = S.petSpriteUrls(25, false);
+test("companionSpriteUrls lists animated sprites first, then the static one", () => {
+    const urls = S.companionSpriteUrls(25, false);
     assert.equal(urls.length, 3);
     assert.ok(urls[0].endsWith("/black-white/animated/25.gif"));
     assert.ok(urls[1].endsWith("/other/showdown/25.gif"));
     assert.ok(urls[2].endsWith("/sprites/pokemon/25.png"));
     for (const u of urls) assert.ok(u.startsWith("https://raw.githubusercontent.com/PokeAPI/sprites/"));
-    assert.ok(S.petSpriteUrls(25, true).every((u) => u.includes("/shiny/25.")));
+    assert.ok(S.companionSpriteUrls(25, true).every((u) => u.includes("/shiny/25.")));
 });
 
 test("formatAge", () => {

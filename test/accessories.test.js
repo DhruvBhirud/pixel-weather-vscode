@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const G = require("../media/accessories.js");
 
 const calm = { tempC: 15, wind: 5, rain: 0, snow: 0, thunder: 0, hail: 0, fog: 0, night: false, light: 1 };
-const wear = (env, pet = {}) => G.choose({ ...calm, ...env }, { coldAt: 3, ...pet });
+const wear = (env, companion = {}) => G.choose({ ...calm, ...env }, { coldAt: 3, ...companion });
 
 test("item grids are rectangular and use known colours", () => {
     const pal = G.paletteFor(0);
@@ -69,7 +69,7 @@ test("dark or foggy: a lantern, unless the paw holds an umbrella", () => {
     assert.equal(wear({ night: true, rain: 0.4 }).side, null);
 });
 
-test("sleeping pets wear a nightcap", () => {
+test("sleeping companions wear a nightcap", () => {
     assert.equal(wear({ night: true }, { sleeping: true }).head, "nightcap");
     assert.equal(wear({ night: true }, { sleeping: true }).side, null);
 });

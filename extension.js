@@ -241,17 +241,17 @@ const PREVIEW_TYPES = [
     "snow", "heavy-snow", "thunderstorm", "hail", "rainbow", "aurora", "aurora-storm",
 ];
 
-const MAX_PETS = 6;
+const MAX_COMPANIONS = 6;
 
 const CATALOGUE_MS = 30 * 24 * 60 * 60 * 1000; // re-fetch the character list monthly
 
 /**
- * Look up a pet by name or number in the sprite catalogue. Returns { id, name, types,
+ * Look up a companion by name or number in the sprite catalogue. Returns { id, name, types,
  * stats }: types and base stats drive fight mode (battle.js). Throws when not found.
  */
-async function lookupPet(input) {
-    const key = S.normalizePetName(input);
-    if (!key) throw new Error(`"${input}" is not a valid pet name or number`);
+async function lookupCompanion(input) {
+    const key = S.normalizeCompanionName(input);
+    if (!key) throw new Error(`"${input}" is not a valid companion name or number`);
     try {
         const j = await getJson(`https://pokeapi.co/api/v2/pokemon/${encodeURIComponent(key)}`, 15000);
         const types = (j.types || []).slice().sort((a, b) => a.slot - b.slot).map((t) => t.type.name);
@@ -264,12 +264,12 @@ async function lookupPet(input) {
         };
         return { id: j.id, name: j.name, types, stats };
     } catch (e) {
-        if (/HTTP 404/.test(e.message)) throw new Error(`No pet called "${input}"`);
+        if (/HTTP 404/.test(e.message)) throw new Error(`No companion called "${input}"`);
         throw e;
     }
 }
 
-/** Every character in the catalogue as { id, name }, for the Add a Pet list. */
+/** Every character in the catalogue as { id, name }, for the Add a Companion list. */
 async function fetchCatalogue() {
     const j = await getJson("https://pokeapi.co/api/v2/pokemon?limit=1025", 20000);
     return (j.results || [])
@@ -290,7 +290,7 @@ class WeatherProvider {
         this.preview = undefined; // temporary preview weather, not persisted
         this.previewTime = undefined; // temporary preview time of day, not persisted
         this.previewBiome = undefined; // temporary preview biome, not persisted
-        this.petList = []; // resolved pets: [{ id, name, localUri? }]
+        this.companionList = []; // resolved companions: [{ id, name, localUri? }]
         this.lastAlerts = {}; // id -> timestamp (cooldown for opt-in alerts)
         this.status = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 90);
         this.status.command = "pixelWeather.focus";
@@ -303,7 +303,7 @@ class WeatherProvider {
 
     getResourceRoots() {
         const roots = [vscode.Uri.joinPath(this.context.extensionUri, "media")];
-        const localFolder = (this.cfg().get("pets.localFolder") || "").trim();
+        const localFolder = (this.cfg().get("companions.localFolder") || "").trim();
         if (localFolder && fs.existsSync(localFolder)) {
             roots.push(vscode.Uri.file(localFolder));
         }
@@ -461,21 +461,21 @@ class WeatherProvider {
     }
 
     /**
-     * Resolve the configured pets (local folder sprites or catalogue names/ids).
+     * Resolve the configured companions (local folder sprites or catalogue names/ids).
      * Lookups are cached in globalState so this only goes to the network for new names.
      */
-    async resolvePets() {
+    async resolveCompanions() {
         const cfg = this.cfg();
-        if (!cfg.get("pets.enabled", false)) {
-            this.petList = [];
+        if (!cfg.get("companions.enabled", false)) {
+            this.companionList = [];
             return;
         }
-        const localFolder = (cfg.get("pets.localFolder") || "").trim();
+        const localFolder = (cfg.get("companions.localFolder") || "").trim();
         if (localFolder && fs.existsSync(localFolder)) {
             try {
-                const files = fs.readdirSync(localFolder).filter(S.isSpriteFile).slice(0, MAX_PETS);
+                const files = fs.readdirSync(localFolder).filter(S.isSpriteFile).slice(0, MAX_COMPANIONS);
                 if (files.length) {
-                    this.petList = files.map((file, i) => ({
+                    this.companionList = files.map((file, i) => ({
                         id: `local-${i}-${file}`,
                         name: path.basename(file, path.extname(file)),
                         localPath: path.join(localFolder, file),
@@ -486,8 +486,8 @@ class WeatherProvider {
                 vscode.window.showWarningMessage(`Pixel Weather: could not read local sprite folder (${e.message})`);
             }
         }
-        const names = (cfg.get("pets.names", []) || []).slice(0, MAX_PETS);
-        const cache = { ...(this.context.globalState.get("pixelWeather.petIds") || {}) };
+        const names = (cfg.get("companions.names", []) || []).slice(0, MAX_COMPANIONS);
+        const cache = { ...(this.context.globalState.get("pixelWeather.companionIds") || {}) };
         const out = [];
         const failed = [];
         for (const raw of names) {
@@ -497,13 +497,13 @@ class WeatherProvider {
                 out.push({ id: `${MASCOTS.groupOf(mascot)}-${mascot}`, name: MASCOTS.MASCOTS[mascot].label, mascot });
                 continue;
             }
-            const key = S.normalizePetName(raw);
+            const key = S.normalizeCompanionName(raw);
             if (!key) { failed.push(raw); continue; }
             // Entries cached before fight mode lack types and stats: fetch them again,
             // but keep the old entry if the network is down.
             if (!cache[key] || !cache[key].types) {
                 try {
-                    cache[key] = await lookupPet(key);
+                    cache[key] = await lookupCompanion(key);
                 } catch (e) {
                     if (!cache[key]) {
                         failed.push(raw);
@@ -513,30 +513,30 @@ class WeatherProvider {
             }
             out.push(cache[key]);
         }
-        await this.context.globalState.update("pixelWeather.petIds", cache);
-        this.petList = out;
+        await this.context.globalState.update("pixelWeather.companionIds", cache);
+        this.companionList = out;
         if (failed.length) {
             vscode.window.showWarningMessage(`Pixel Weather: could not find ${failed.map((f) => `"${f}"`).join(", ")}`);
         }
     }
 
-    pets() {
+    companions() {
         const cfg = this.cfg();
         const webview = this.view ? this.view.webview : null;
-        const list = this.petList.map((p) => {
+        const list = this.companionList.map((p) => {
             if (p.localPath && webview) {
                 return { id: p.id, name: p.name, localSrc: webview.asWebviewUri(vscode.Uri.file(p.localPath)).toString() };
             }
             return p;
         });
         return {
-            enabled: cfg.get("pets.enabled", false),
+            enabled: cfg.get("companions.enabled", false),
             list,
-            altColors: cfg.get("pets.altColors", false),
-            size: cfg.get("pets.size", 1),
-            fight: cfg.get("pets.fight", false),
-            respawnSeconds: cfg.get("pets.respawnSeconds", 15),
-            fightLanguage: cfg.get("pets.fightLanguage", "english"),
+            altColors: cfg.get("companions.altColors", false),
+            size: cfg.get("companions.size", 1),
+            fight: cfg.get("companions.fight", false),
+            respawnSeconds: cfg.get("companions.respawnSeconds", 15),
+            fightLanguage: cfg.get("companions.fightLanguage", "english"),
         };
     }
 
@@ -572,7 +572,7 @@ class WeatherProvider {
             offline: this.offline,
             loading: this.loading,
             settings: this.settings(),
-            pets: this.pets(),
+            companions: this.companions(),
         });
         if (d) {
             const approx = d.location.approx ? " (approx.)" : "";
@@ -620,7 +620,7 @@ class WeatherProvider {
 </head>
 <body>
 <canvas id="scene"></canvas>
-<div id="pets" class="pets"></div>
+<div id="companions" class="companions"></div>
 <div id="info" class="info hidden">
   <div class="row1"><span id="temp"></span><span id="desc"></span></div>
   <div class="row2" id="place" title="Click to set a location"></div>
@@ -638,7 +638,7 @@ class WeatherProvider {
 <script nonce="${nonce}" src="${src("mascots.js")}"></script>
 <script nonce="${nonce}" src="${src("accessories.js")}"></script>
 <script nonce="${nonce}" src="${src("battle.js")}"></script>
-<script nonce="${nonce}" src="${src("pets.js")}"></script>
+<script nonce="${nonce}" src="${src("companions.js")}"></script>
 </body>
 </html>`;
     }
@@ -725,25 +725,25 @@ function activate(context) {
         provider.post();
     });
 
-    const petNames = () => [...(provider.cfg().get("pets.names", []) || [])];
-    const savePets = async (list, enable) => {
+    const companionNames = () => [...(provider.cfg().get("companions.names", []) || [])];
+    const saveCompanions = async (list, enable) => {
         const cfg = provider.cfg();
-        await cfg.update("pets.names", list, vscode.ConfigurationTarget.Global);
-        if (enable && !cfg.get("pets.enabled", false)) {
-            await cfg.update("pets.enabled", true, vscode.ConfigurationTarget.Global);
+        await cfg.update("companions.names", list, vscode.ConfigurationTarget.Global);
+        if (enable && !cfg.get("companions.enabled", false)) {
+            await cfg.update("companions.enabled", true, vscode.ConfigurationTarget.Global);
         }
-        // The config listener resolves the pets and updates the view.
+        // The config listener resolves the companions and updates the view.
     };
 
     const capName = (n) => n.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
 
     /** The character list, cached for a month so the menu also works offline. */
     const catalogue = async () => {
-        const cached = context.globalState.get("pixelWeather.petCatalogue");
+        const cached = context.globalState.get("pixelWeather.companionCatalogue");
         if (cached && cached.list && cached.list.length && Date.now() - cached.at < CATALOGUE_MS) return cached.list;
         try {
             const list = await fetchCatalogue();
-            await context.globalState.update("pixelWeather.petCatalogue", { at: Date.now(), list });
+            await context.globalState.update("pixelWeather.companionCatalogue", { at: Date.now(), list });
             return list;
         } catch (e) {
             if (cached && cached.list) return cached.list; // stale beats nothing
@@ -755,22 +755,22 @@ function activate(context) {
         try {
             const mon = await vscode.window.withProgress(
                 { location: vscode.ProgressLocation.Notification, title: `Looking up ${value.trim()}…` },
-                () => lookupPet(value)
+                () => lookupCompanion(value)
             );
-            const cache = { ...(context.globalState.get("pixelWeather.petIds") || {}) };
+            const cache = { ...(context.globalState.get("pixelWeather.companionIds") || {}) };
             cache[mon.name] = mon;
-            await context.globalState.update("pixelWeather.petIds", cache);
-            await savePets([...list, mon.name], true);
+            await context.globalState.update("pixelWeather.companionIds", cache);
+            await saveCompanions([...list, mon.name], true);
         } catch (e) {
             vscode.window.showErrorMessage(`Pixel Weather: ${e.message}`);
         }
     };
 
-    // Add a pet: first the category (Anime has a series step under it), then a name.
-    reg("pixelWeather.addPet", async () => {
-        const list = petNames();
-        if (list.length >= MAX_PETS) {
-            vscode.window.showWarningMessage(`Pixel Weather: you already have ${MAX_PETS} pets. Remove one first.`);
+    // Add a companion: first the category (Anime has a series step under it), then a name.
+    reg("pixelWeather.addCompanion", async () => {
+        const list = companionNames();
+        if (list.length >= MAX_COMPANIONS) {
+            vscode.window.showWarningMessage(`Pixel Weather: you already have ${MAX_COMPANIONS} companions. Remove one first.`);
             return;
         }
         // Top-level packs (AI agents, Memes) come from media/mascots/; Anime groups the
@@ -792,7 +792,7 @@ function activate(context) {
                     value: "anime",
                 },
             ],
-            { title: "Add a pet", placeHolder: "Choose a category" }
+            { title: "Add a companion", placeHolder: "Choose a category" }
         );
         if (!category) return;
 
@@ -809,11 +809,11 @@ function activate(context) {
                     };
                 }),
                 {
-                    title: `Add a pet › ${pack.label}`,
+                    title: `Add a companion › ${pack.label}`,
                     placeHolder: meme ? "Pick a meme" : "Pick an AI agent",
                 }
             );
-            if (pick) await savePets([...list, pick.value], true);
+            if (pick) await saveCompanions([...list, pick.value], true);
             return;
         }
 
@@ -833,7 +833,7 @@ function activate(context) {
                     value: "pokemon",
                 },
             ],
-            { title: "Add a pet › Anime", placeHolder: "Choose a series" }
+            { title: "Add a companion › Anime", placeHolder: "Choose a series" }
         );
         if (!series) return;
 
@@ -842,11 +842,11 @@ function activate(context) {
             const pick = await vscode.window.showQuickPick(
                 MASCOTS.list(series.value).map((m) => ({ label: m.label, value: m.key })),
                 {
-                    title: `Add a pet › Anime › ${label}`,
+                    title: `Add a companion › Anime › ${label}`,
                     placeHolder: "Pick a character",
                 }
             );
-            if (pick) await savePets([...list, pick.value], true);
+            if (pick) await saveCompanions([...list, pick.value], true);
             return;
         }
 
@@ -867,7 +867,7 @@ function activate(context) {
                 ...items,
             ],
             {
-                title: "Add a pet › Anime › Pokémon",
+                title: "Add a companion › Anime › Pokémon",
                 placeHolder: items.length ? "Search by name or number" : "Offline: type a name or number",
                 matchOnDescription: true,
             }
@@ -882,7 +882,7 @@ function activate(context) {
             });
             if (!value || !value.trim()) return;
             if (MASCOTS.resolve(value)) {
-                await savePets([...list, MASCOTS.resolve(value)], true);
+                await saveCompanions([...list, MASCOTS.resolve(value)], true);
                 return;
             }
         }
@@ -891,16 +891,16 @@ function activate(context) {
 
     reg("pixelWeather.toggleFight", async () => {
         const cfg = provider.cfg();
-        const on = !cfg.get("pets.fight", false);
-        await cfg.update("pets.fight", on, vscode.ConfigurationTarget.Global);
-        if (on && petNames().length < 2) {
-            vscode.window.showInformationMessage("Pixel Weather: fight mode is on. Add at least two pets to see a battle.");
+        const on = !cfg.get("companions.fight", false);
+        await cfg.update("companions.fight", on, vscode.ConfigurationTarget.Global);
+        if (on && companionNames().length < 2) {
+            vscode.window.showInformationMessage("Pixel Weather: fight mode is on. Add at least two companions to see a battle.");
         }
     });
 
     reg("pixelWeather.fightLanguage", async () => {
         const cfg = provider.cfg();
-        const current = cfg.get("pets.fightLanguage", "english");
+        const current = cfg.get("companions.fightLanguage", "english");
         const items = [
             { label: "English", value: "english", description: "ROUND 1 · FIGHT! · K.O.!" },
             { label: "हिन्दी  Hindi", value: "hindi", description: "राउंड १ · फाइट! · के.ओ.!" },
@@ -909,16 +909,16 @@ function activate(context) {
         ].map((it) => ({ ...it, label: `${it.value === current ? "$(check) " : "$(blank) "}${it.label}` }));
         const pick = await vscode.window.showQuickPick(items, { title: "Fight HUD language", placeHolder: "Banners, countdown and damage words" });
         if (!pick || pick.value === current) return;
-        await cfg.update("pets.fightLanguage", pick.value, vscode.ConfigurationTarget.Global);
-        if (!cfg.get("pets.fight", false)) {
+        await cfg.update("companions.fightLanguage", pick.value, vscode.ConfigurationTarget.Global);
+        if (!cfg.get("companions.fight", false)) {
             vscode.window.showInformationMessage("Pixel Weather: fight language saved. Turn on fight mode to see it.");
         }
     });
 
-    reg("pixelWeather.removePet", async () => {
-        const list = petNames();
+    reg("pixelWeather.removeCompanion", async () => {
+        const list = companionNames();
         if (!list.length) {
-            vscode.window.showInformationMessage("Pixel Weather: no pets yet.");
+            vscode.window.showInformationMessage("Pixel Weather: no companions yet.");
             return;
         }
         const pick = await vscode.window.showQuickPick(
@@ -929,16 +929,16 @@ function activate(context) {
                 }
                 return { label: capName(String(name)), description: "Anime › Pokémon", index: i };
             }),
-            { title: "Remove a pet" }
+            { title: "Remove a companion" }
         );
         if (!pick) return;
         list.splice(pick.index, 1);
-        await savePets(list, false);
+        await saveCompanions(list, false);
     });
 
-    reg("pixelWeather.togglePets", async () => {
+    reg("pixelWeather.toggleCompanions", async () => {
         const cfg = provider.cfg();
-        await cfg.update("pets.enabled", !cfg.get("pets.enabled", false), vscode.ConfigurationTarget.Global);
+        await cfg.update("companions.enabled", !cfg.get("companions.enabled", false), vscode.ConfigurationTarget.Global);
     });
 
     reg("pixelWeather.toggleClock", async () => {
@@ -1077,11 +1077,11 @@ function activate(context) {
                 provider.refresh(true);
             }
             if (e.affectsConfiguration("pixelWeather.refreshMinutes")) provider.schedule();
-            if (e.affectsConfiguration("pixelWeather.pets.localFolder")) {
+            if (e.affectsConfiguration("pixelWeather.companions.localFolder")) {
                 provider.updateWebviewRoots();
             }
-            if (e.affectsConfiguration("pixelWeather.pets")) {
-                provider.resolvePets().then(() => provider.post());
+            if (e.affectsConfiguration("pixelWeather.companions")) {
+                provider.resolveCompanions().then(() => provider.post());
                 return;
             }
             provider.post();
@@ -1096,7 +1096,7 @@ function activate(context) {
 
     provider.schedule();
     provider.updateStatus();
-    provider.resolvePets().then(() => provider.post());
+    provider.resolveCompanions().then(() => provider.post());
     if (provider.isStale()) provider.refresh();
 }
 

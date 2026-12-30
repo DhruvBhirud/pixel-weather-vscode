@@ -1,21 +1,21 @@
-// Pixel Weather — pets.
-// Each pet is an <img> laid over the canvas, so animated GIF sprites from the
+// Pixel Weather — companions.
+// Each companion is an <img> laid over the canvas, so animated GIF sprites from the
 // community sprite repository play natively. The scene loop drives them through
-// PW_PETS.tick / render, and they read the landscape and weather through
+// PW_COMPANIONS.tick / render, and they read the landscape and weather through
 // window.PW_SCENE. Catalogue sprites load at runtime from raw.githubusercontent.com;
 // the built-in AI mascots (mascots.js) are drawn locally and need no network.
 //
-// Pets act on the weather and the biome: they shelter from storms under the cabin,
+// Companions act on the weather and the biome: they shelter from storms under the cabin,
 // tent or a tree, seek cactus shade in desert heat, jump in puddles after rain, slide
 // on icy ones, wade at the shore on hot coastal days, lean into strong wind, and
 // dress for it all with accessories from accessories.js.
 //
-// Fight mode (battle.js): with two or more pets they battle with HP bars, character
-// pets with moves from their types, AI mascots with weapons.
+// Fight mode (battle.js): with two or more companions they battle with HP bars, character
+// companions with moves from their types, AI mascots with weapons.
 (function () {
     "use strict";
 
-    const layer = document.getElementById("pets");
+    const layer = document.getElementById("companions");
     const SH = window.PW_SHARED;
     const MASCOTS = window.PW_MASCOTS;
     const GEAR = window.PW_GEAR;
@@ -24,7 +24,7 @@
     const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     const cap = (s) => s.replace(/(^|-)([a-z])/g, (_, d, c) => (d ? " " : "") + c.toUpperCase());
 
-    let pets = [];
+    let companions = [];
     let cfg = { enabled: false, list: [], altColors: false, size: 1, fight: false, respawn: 15, lang: "english" };
     let cfgKey = "";
     let lastH = 0;
@@ -55,36 +55,36 @@
 
     function rebuild() {
         stopFight();
-        for (const p of pets) removePet(p);
-        pets = [];
+        for (const p of companions) removeCompanion(p);
+        companions = [];
         if (!cfg.enabled || !scene()) return;
         const { W } = scene().size();
         const n = Math.min(6, cfg.list.length);
-        cfg.list.slice(0, 6).forEach((m, i) => pets.push(makePet(m, W * (0.12 + (0.76 * (i + 0.5)) / n), i)));
+        cfg.list.slice(0, 6).forEach((m, i) => companions.push(makeCompanion(m, W * (0.12 + (0.76 * (i + 0.5)) / n), i)));
     }
 
-    function removePet(p) {
+    function removeCompanion(p) {
         p.el.remove();
         p.bubble.remove();
         p.hp.remove();
         for (const g of Object.values(p.gear)) g.remove();
     }
 
-    function makePet(m, x, idx) {
+    function makeCompanion(m, x, idx) {
         const el = document.createElement("img");
-        el.className = "pet";
+        el.className = "companion";
         el.alt = cap(m.name);
         el.title = `${cap(m.name)}: click to play, drag to move`;
         el.draggable = false;
         const bubble = document.createElement("div");
-        bubble.className = "pet-bubble";
+        bubble.className = "companion-bubble";
         const hp = document.createElement("div");
-        hp.className = "pet-hp";
+        hp.className = "companion-hp";
         const lag = document.createElement("div");
-        lag.className = "pet-hp-lag";
+        lag.className = "companion-hp-lag";
         hp.appendChild(lag);
         const fillEl = document.createElement("div");
-        fillEl.className = "pet-hp-fill";
+        fillEl.className = "companion-hp-fill";
         hp.appendChild(fillEl);
         const p = {
             m, el, bubble, hp, idx, x, dir: Math.random() < 0.5 ? -1 : 1, speed: rand(5, 9),
@@ -101,21 +101,21 @@
             p.frame = 0;
             p.frameT = 0;
         }
-        const urls = p.frames && p.frames.length ? [p.frames[0]] : m.localSrc ? [m.localSrc] : SH.petSpriteUrls(m.id, cfg.altColors);
+        const urls = p.frames && p.frames.length ? [p.frames[0]] : m.localSrc ? [m.localSrc] : SH.companionSpriteUrls(m.id, cfg.altColors);
         let ui = 0;
         let measured = false;
         el.onerror = () => {
             ui++;
             if (ui < urls.length) el.src = urls[ui];
-            else { p.dead = true; removePet(p); }
+            else { p.dead = true; removeCompanion(p); }
         };
         el.onload = () => {
             p.nw = el.naturalWidth;
             p.nh = el.naturalHeight;
-            sizePet(p);
+            sizeCompanion(p);
             if (!measured) {
                 measured = true;
-                measurePet(p, p.frames && p.frames.length ? p.frames : [el.currentSrc || el.src]);
+                measureCompanion(p, p.frames && p.frames.length ? p.frames : [el.currentSrc || el.src]);
             }
         };
         el.src = urls[0];
@@ -126,10 +126,10 @@
 
     /**
      * Find where the sprite really is inside its image: its opaque box and the top of
-     * its head. Sprites have transparent margins, so without this a pet would float
+     * its head. Sprites have transparent margins, so without this a companion would float
      * above the ground and its hat would hang in the air.
      */
-    function measurePet(p, srcs) {
+    function measureCompanion(p, srcs) {
         Promise.all(srcs.map(measureImage)).then((boxes) => {
             if (boxes.every(Boolean)) p.boxes = boxes;
         });
@@ -223,7 +223,7 @@
     }
 
     /** Whole-number scaling keeps the pixel art crisp; shrink only if it would not fit. */
-    function sizePet(p) {
+    function sizeCompanion(p) {
         if (!p.nh) return;
         const { H, PS } = scene().size();
         const maxH = H * PS * 0.45;
@@ -246,17 +246,17 @@
         p.vl = power;
     }
 
-    // ---------- meme pets: a signature move and catchphrases ----------
+    // ---------- meme companions: a signature move and catchphrases ----------
     // How long each move lasts, in seconds.
     // Meme moves are defined with the memes (media/mascots/memes.js, `acts`); this only
-    // runs them. ACT_API is what a move may do to its pet beyond setting its fields.
+    // runs them. ACT_API is what a move may do to its companion beyond setting its fields.
     const ACT_API = { jump };
 
     function memeOf(p) {
         return (p.m.mascot && MASCOTS && (MASCOTS.MASCOTS[p.m.mascot] || {}).meme) || null;
     }
 
-    /** Play the pet's meme move and say one of its lines (rain lines while it rains). */
+    /** Play the companion's meme move and say one of its lines (rain lines while it rains). */
     function startAct(p, env) {
         const meme = memeOf(p);
         if (!meme) return;
@@ -309,7 +309,7 @@
         const end = (e) => {
             if (!start) return;
             if (!p.held && start.moved < 4) {
-                // A tap: a happy hop. It also wakes a sleeping pet for a while.
+                // A tap: a happy hop. It also wakes a sleeping companion for a while.
                 jump(p, 150);
                 say(p, "♥", 1.5);
                 if (memeOf(p)) startAct(p, scene() && scene().env());
@@ -327,7 +327,7 @@
 
     /** Lightning nearby: everyone within range jumps. */
     function startle(xArt) {
-        for (const p of pets) {
+        for (const p of companions) {
             if (Math.abs(p.x - xArt) < 40 && !p.held) {
                 jump(p, 170);
                 say(p, "!", 1.2);
@@ -360,7 +360,7 @@
         return best;
     }
 
-    /** Pets sharing a spot stand side by side instead of on top of each other. */
+    /** Companions sharing a spot stand side by side instead of on top of each other. */
     function spread(p, alive) {
         const i = alive.indexOf(p);
         return (i - (alive.length - 1) / 2) * 5;
@@ -396,7 +396,7 @@
         return null;
     }
 
-    /** What happens once a pet reaches its goal. Returns false when the goal is done. */
+    /** What happens once a companion reaches its goal. Returns false when the goal is done. */
     function atGoal(p, env, dt) {
         const g = p.goal;
         g.t = (g.t || 0) + dt;
@@ -437,12 +437,12 @@
     let rainbowCd = 4;
 
     function tick(dt) {
-        if (!pets.length || !scene()) return;
+        if (!companions.length || !scene()) return;
         const S = scene();
         const { W } = S.size();
         const env = S.env();
         const targets = S.targets ? S.targets() : [];
-        const alive = pets.filter((p) => !p.dead && p.nw);
+        const alive = companions.filter((p) => !p.dead && p.nw);
         const wind = env.wind || 0;
         const windy = Math.abs(wind) > 25;
 
@@ -492,7 +492,7 @@
             }
         }
 
-        // Pet-to-pet greetings & huddling in storms/cold.
+        // Companion-to-companion greetings & huddling in storms/cold.
         const huddle = env.thunder > 0.3 || (env.snow > 0.35 && (env.tempC == null || env.tempC < 1));
         for (let i = 0; i < alive.length; i++) {
             const a = alive[i];
@@ -540,7 +540,7 @@
             }
 
             // Night: nap, unless recently woken up or chasing a firefly. City lights
-            // keep pets up later.
+            // keep companions up later.
             const hasFirefly = targets.some((t) => t.kind === "firefly" && Math.abs(t.x - p.x) < 22);
             const sleepy = env.biome === "city" ? 0.1 : 0.25;
             if (env.night && !hasFirefly && p.awake <= 0 && p.state !== "sleep" && !p.goal && Math.random() < dt * sleepy) {
@@ -705,8 +705,8 @@
     // ---------- fight mode ----------
 
     function stopFight() {
-        if (engine) engine.reset(pets);
-        for (const p of pets) p.bt = null;
+        if (engine) engine.reset(companions);
+        for (const p of companions) p.bt = null;
         fighting = false;
         if (fxCtx) fxCtx.clearRect(0, 0, fx.width, fx.height);
         setShake("");
@@ -715,14 +715,14 @@
         if (hud) hud.root.style.display = "none";
     }
 
-    /** Camera shake moves the whole scene, not just the pets. */
+    /** Camera shake moves the whole scene, not just the companions. */
     function setShake(t) {
         layer.style.transform = t;
         const canvas = document.getElementById("scene");
         if (canvas) canvas.style.transform = t;
     }
 
-    /** The fight overlay, made on first use. Bars and flash sit under the pets. */
+    /** The fight overlay, made on first use. Bars and flash sit under the companions. */
     function ensureHud() {
         if (hud) return hud;
         const mk = (cls, parent) => {
@@ -809,7 +809,7 @@
         }
     }
 
-    /** Damage numbers and words over the pets, following them as they move. */
+    /** Damage numbers and words over the companions, following them as they move. */
     function renderFloats(PS) {
         const live = new Set();
         for (const f of engine.floats()) {
@@ -817,7 +817,7 @@
             let el = floatEls.get(f.id);
             if (!el) {
                 el = document.createElement("div");
-                el.className = `pet-float lang-${engine.hud().lang}${f.big ? " big" : ""}`;
+                el.className = `companion-float lang-${engine.hud().lang}${f.big ? " big" : ""}`;
                 el.textContent = f.text;
                 el.style.color = f.color;
                 layer.appendChild(el);
@@ -880,7 +880,7 @@
         }
     }
 
-    /** Where a pet is drawn: CSS position plus its body centre and head top in art px. */
+    /** Where a companion is drawn: CSS position plus its body centre and head top in art px. */
     function geom(p) {
         const S = scene();
         const { PS } = S.size();
@@ -898,7 +898,7 @@
     function ensureFx(W, H, PS) {
         if (!fx) {
             fx = document.createElement("canvas");
-            fx.className = "pets-fx";
+            fx.className = "companions-fx";
             fxCtx = fx.getContext("2d");
             layer.appendChild(fx);
         }
@@ -938,7 +938,7 @@
         let el = p.gear[slot];
         if (!el) {
             el = document.createElement("img");
-            el.className = `pet-gear gear-${slot}`;
+            el.className = `companion-gear gear-${slot}`;
             el.draggable = false;
             el.alt = "";
             layer.insertBefore(el, p.bubble);
@@ -971,7 +971,7 @@
     }
 
     /**
-     * Place the pet's accessories around its measured body. `left`/`top` are the
+     * Place the companion's accessories around its measured body. `left`/`top` are the
      * sprite's CSS position; `flip` is true when it faces right.
      */
     function renderGear(p, left, top, flip, env) {
@@ -1066,11 +1066,11 @@
     }
 
     function render() {
-        if (!pets.length || !scene()) return;
+        if (!companions.length || !scene()) return;
         const S = scene();
         const { H, PS } = S.size();
         const env = S.env();
-        if (H !== lastH) { lastH = H; for (const p of pets) sizePet(p); }
+        if (H !== lastH) { lastH = H; for (const p of companions) sizeCompanion(p); }
         const { W } = S.size();
         if (fighting || fx) ensureFx(W, H, PS);
         if (fighting && engine) {
@@ -1082,7 +1082,7 @@
         } else if (hud && hud.root.style.display !== "none") {
             hud.root.style.display = "none";
         }
-        for (const p of pets) {
+        for (const p of companions) {
             if (p.dead || !p.w) continue;
             const k = p.w / p.nw;
             const ground = S.groundAt(p.x) * PS;
@@ -1102,7 +1102,7 @@
             p.el.classList.toggle("winner", !!(p.bt && p.bt.win));
             p.el.classList.toggle("sleeping", p.state === "sleep");
             p.el.classList.toggle("ko", ko);
-            // Club lights: each pet glows in the colour of the beam on it.
+            // Club lights: each companion glows in the colour of the beam on it.
             const party = S.party ? S.party() : null;
             if (party && party.on) {
                 const [r, g, b] = party.colour(p.idx);
@@ -1126,7 +1126,7 @@
         }
     }
 
-    /** The HP bar over a fighting pet: green, then yellow, then red. */
+    /** The HP bar over a fighting companion: green, then yellow, then red. */
     function renderHp(p, top, k) {
         if (!fighting || !p.bt) {
             p.hp.style.display = "none";
@@ -1146,5 +1146,5 @@
         p.hp.title = `${cap(p.m.name)}: ${p.bt.hp}/${p.bt.max} HP`;
     }
 
-    window.PW_PETS = { configure, tick, render, startle };
+    window.PW_COMPANIONS = { configure, tick, render, startle };
 })();

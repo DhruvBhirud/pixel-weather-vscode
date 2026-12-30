@@ -1,6 +1,6 @@
 // Pixel Weather — mascot pack: Memes.
 // Original pixel takes on famous animal memes, drawn from scratch here, not traced
-// from any photo or video. `meme.act` is the signature move pets.js plays now and
+// from any photo or video. `meme.act` is the signature move companions.js plays now and
 // then (and on a tap); `meme.quips` are what it says, with `rain` lines used
 // instead while it rains.
 // Loaded before mascots.js: in the webview it adds itself to PW_MASCOT_PACKS;
@@ -319,8 +319,8 @@
                 ],
             },
         },
-        // Signature moves, by the name in `meme.act`. pets.js runs one for `life` seconds
-        // (it stops the pet and says a line); `start(p, api)` runs once, `tick(p, a, dt,
+        // Signature moves, by the name in `meme.act`. companions.js runs one for `life` seconds
+        // (it stops the companion and says a line); `start(p, api)` runs once, `tick(p, a, dt,
         // api)` every frame, `pose(a)` returns { sx, extra } (horizontal scale, extra CSS
         // transform) or null, and `rate(env)` is how often per second it plays on its own.
         // `a` is the move in progress ({ t, life, flipT }); api.jump(p, power) hops.

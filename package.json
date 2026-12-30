@@ -2,7 +2,7 @@
   "name": "pixel-weather-live",
   "displayName": "Pixel Weather Live",
   "description": "A living pixel-art weather scene for your sidebar or panel, driven by real weather for your current or chosen location.",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "publisher": "DhruvBhirud",
   "author": {
     "name": "DhruvBhirud"
@@ -31,7 +31,7 @@
     "ambient",
     "sidebar",
     "anime",
-    "pet",
+    "companion",
     "ai",
     "mascot"
   ],
@@ -110,24 +110,24 @@
         "icon": "$(move)"
       },
       {
-        "command": "pixelWeather.addPet",
-        "title": "Add a Pet…",
+        "command": "pixelWeather.addCompanion",
+        "title": "Add a Companion…",
         "category": "Pixel Weather",
         "icon": "$(add)"
       },
       {
-        "command": "pixelWeather.removePet",
-        "title": "Remove a Pet…",
+        "command": "pixelWeather.removeCompanion",
+        "title": "Remove a Companion…",
         "category": "Pixel Weather"
       },
       {
-        "command": "pixelWeather.togglePets",
-        "title": "Toggle Anime Pets",
+        "command": "pixelWeather.toggleCompanions",
+        "title": "Toggle Companions",
         "category": "Pixel Weather"
       },
       {
         "command": "pixelWeather.toggleFight",
-        "title": "Toggle Pet Fight Mode",
+        "title": "Toggle Companion Fight Mode",
         "category": "Pixel Weather"
       },
       {
@@ -264,29 +264,29 @@
           "group": "move@3"
         },
         {
-          "command": "pixelWeather.addPet",
+          "command": "pixelWeather.addCompanion",
           "when": "view == pixelWeather.scene",
-          "group": "pets@1"
+          "group": "companions@1"
         },
         {
-          "command": "pixelWeather.removePet",
+          "command": "pixelWeather.removeCompanion",
           "when": "view == pixelWeather.scene",
-          "group": "pets@2"
+          "group": "companions@2"
         },
         {
-          "command": "pixelWeather.togglePets",
+          "command": "pixelWeather.toggleCompanions",
           "when": "view == pixelWeather.scene",
-          "group": "pets@3"
+          "group": "companions@3"
         },
         {
           "command": "pixelWeather.toggleFight",
           "when": "view == pixelWeather.scene",
-          "group": "pets@4"
+          "group": "companions@4"
         },
         {
           "command": "pixelWeather.fightLanguage",
           "when": "view == pixelWeather.scene",
-          "group": "pets@5"
+          "group": "companions@5"
         }
       ]
     },
@@ -463,7 +463,7 @@
         "pixelWeather.party.enabled": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Party mode: a disco ball drops in, the scene dims like a club, coloured beams sweep the floor and the pets gather to dance on the beat. With ambient sound on, a club beat plays too. Fight mode pauses while the party is on. Toggle it from the view menu with **Toggle Party Mode**."
+          "markdownDescription": "Party mode: a disco ball drops in, the scene dims like a club, coloured beams sweep the floor and the companions gather to dance on the beat. With ambient sound on, a club beat plays too. Fight mode pauses while the party is on. Toggle it from the view menu with **Toggle Party Mode**."
         },
         "pixelWeather.showInfo": {
           "type": "boolean",
@@ -509,12 +509,12 @@
           "default": "auto",
           "description": "Override the time of day shown in the scene (\"auto\" = local time at the location)."
         },
-        "pixelWeather.pets.enabled": {
+        "pixelWeather.companions.enabled": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Pets live in the scene: built-in pixel AI mascots (Claude, Gemini, Muse, ChatGPT, Copilot and more) and memes (Banana Cat, Huh Cat, Spinning Cat and more), drawn locally and working offline, or anime characters whose sprites load at runtime from a community sprite repository on GitHub."
+          "markdownDescription": "Companions live in the scene: built-in pixel AI mascots (Claude, Gemini, Muse, ChatGPT, Copilot and more) and memes (Banana Cat, Huh Cat, Spinning Cat and more), drawn locally and working offline, or anime characters whose sprites load at runtime from a community sprite repository on GitHub."
         },
-        "pixelWeather.pets.names": {
+        "pixelWeather.companions.names": {
           "type": "array",
           "items": {
             "type": "string"
@@ -523,26 +523,26 @@
           "default": [
             "25"
           ],
-          "markdownDescription": "Up to 6 pets: AI mascot names (`claude`, `gemini`, `muse`, `chatgpt`, `copilot`, `ollama`, `deepseek`, `huggingface`, `mistral`, `grok`, `clippy`, `perplexity`), meme names (`bananacat`, `huhcat`, `spincat`, `chipicat`, `floppa`, `raccoon`, `hamster`, `hippo`, `shiba`, `capybara`) or character names or numbers, e.g. `[\"claude\", \"gemini\", \"25\"]`. Or use **Pixel Weather: Add a Pet…**."
+          "markdownDescription": "Up to 6 companions: AI mascot names (`claude`, `gemini`, `muse`, `chatgpt`, `copilot`, `ollama`, `deepseek`, `huggingface`, `mistral`, `grok`, `clippy`, `perplexity`), meme names (`bananacat`, `huhcat`, `spincat`, `chipicat`, `floppa`, `raccoon`, `hamster`, `hippo`, `shiba`, `capybara`) or character names or numbers, e.g. `[\"claude\", \"gemini\", \"25\"]`. Or use **Pixel Weather: Add a Companion…**."
         },
-        "pixelWeather.pets.altColors": {
+        "pixelWeather.companions.altColors": {
           "type": "boolean",
           "default": false,
           "description": "Use the alternate colour variants."
         },
-        "pixelWeather.pets.fight": {
+        "pixelWeather.companions.fight": {
           "type": "boolean",
           "default": false,
-          "markdownDescription": "Fight mode: with two or more pets they battle with HP bars. Anime characters use moves from their own types, AI agents fight with weapons (sword, laser gun, blaster, hammer, bow…). The weather boosts some moves. Rounds play out like a film: an intro, the fight, a slow-motion finishing blow and the winner's celebration, then a countdown to the next round (see `pixelWeather.pets.respawnSeconds`)."
+          "markdownDescription": "Fight mode: with two or more companions they battle with HP bars. Anime characters use moves from their own types, AI agents fight with weapons (sword, laser gun, blaster, hammer, bow…). The weather boosts some moves. Rounds play out like a film: an intro, the fight, a slow-motion finishing blow and the winner's celebration, then a countdown to the next round (see `pixelWeather.companions.respawnSeconds`)."
         },
-        "pixelWeather.pets.respawnSeconds": {
+        "pixelWeather.companions.respawnSeconds": {
           "type": "number",
           "default": 15,
           "minimum": 0,
           "maximum": 600,
-          "markdownDescription": "Fight mode: seconds to wait after a round before the knocked-out pets get back up. A **Skip** button on the countdown starts the next round at once."
+          "markdownDescription": "Fight mode: seconds to wait after a round before the knocked-out companions get back up. A **Skip** button on the countdown starts the next round at once."
         },
-        "pixelWeather.pets.fightLanguage": {
+        "pixelWeather.companions.fightLanguage": {
           "type": "string",
           "enum": [
             "english",
@@ -557,16 +557,16 @@
             "Sanskrit spelling: राउण्ड् १, फाइट्!, के.ओ.!"
           ],
           "default": "english",
-          "markdownDescription": "Fight mode: script and font of the fight HUD (banners, countdown, damage words). `hindi`, `marathi` and `sanskrit` write the English words in Devanagari, Hinglish style (`K.O.` becomes `के.ओ.`), in that language's spelling, with Devanagari digits and the matching Tiro Devanagari font. Pet and move names are not changed."
+          "markdownDescription": "Fight mode: script and font of the fight HUD (banners, countdown, damage words). `hindi`, `marathi` and `sanskrit` write the English words in Devanagari, Hinglish style (`K.O.` becomes `के.ओ.`), in that language's spelling, with Devanagari digits and the matching Tiro Devanagari font. Companion and move names are not changed."
         },
-        "pixelWeather.pets.size": {
+        "pixelWeather.companions.size": {
           "type": "number",
           "default": 1,
           "minimum": 0.5,
           "maximum": 3,
-          "description": "Sprite scale (1 = original pixel size). Pets are shrunk automatically to fit short views."
+          "description": "Sprite scale (1 = original pixel size). Companions are shrunk automatically to fit short views."
         },
-        "pixelWeather.pets.localFolder": {
+        "pixelWeather.companions.localFolder": {
           "type": "string",
           "default": "",
           "markdownDescription": "Optional local folder containing `.gif`, `.png`, or `.webp` sprites to use offline instead of fetching from PokéAPI/GitHub."

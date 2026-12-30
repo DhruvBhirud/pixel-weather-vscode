@@ -585,7 +585,7 @@
     }
 
     // ---------- interaction state ----------
-    // 0..1 per column: how much ground snow / fog the user (or a pet) has swept away.
+    // 0..1 per column: how much ground snow / fog the user (or a companion) has swept away.
     let snowClear = new Float32Array(0);
     let fogClear = new Float32Array(0);
     let snowClearVer = 0; // bumps when snowClear changes, so the cached terrain redraws
@@ -1443,7 +1443,7 @@
         flash = 1;
         secondFlash = 0.12;
         let x = atX != null ? clamp(Math.round(atX), 0, W - 1) : Math.floor(rand(W * 0.1, W * 0.9));
-        if (window.PW_PETS) window.PW_PETS.startle(x);
+        if (window.PW_COMPANIONS) window.PW_COMPANIONS.startle(x);
         if (window.PW_AUDIO) window.PW_AUDIO.thunder(Math.max(0.4, cur.thunder));
         let y = Math.max(1, Math.floor(deckBottom));
         const pts = [];
@@ -1787,7 +1787,7 @@
         updateClouds(dt);
         updatePrecip(dt);
         updateInteraction(dt);
-        if (window.PW_PETS) window.PW_PETS.tick(dt);
+        if (window.PW_COMPANIONS) window.PW_COMPANIONS.tick(dt);
         if (window.PW_AUDIO) {
             window.PW_AUDIO.update({
                 rain: cur.rain, drizzle: cur.drizzle, wind: cur.wind * gust,
@@ -2109,7 +2109,7 @@
         // Retro color palette post-process (gameboy, pico8, sakura, nord).
         if (RETRO_PALETTES[settings.sky]) applyRetroPalette(settings.sky);
 
-        if (window.PW_PETS) window.PW_PETS.render();
+        if (window.PW_COMPANIONS) window.PW_COMPANIONS.render();
     }
 
     /**
@@ -2296,7 +2296,7 @@
     // ---------- party mode ----------
     // A disco ball drops from the top, the scene dims like a club, coloured beams sweep
     // the floor and reflections drift across everything, all on a 120 BPM beat that
-    // pets.js and audio.js follow too. Colours change at most twice a second and there is
+    // companions.js and audio.js follow too. Colours change at most twice a second and there is
     // no full-screen flash; with reduced motion they change every four beats instead.
     const PARTY_DROP = 1.6; // seconds for the ball to come down
     const PARTY_BEAT_MS = 500; // 120 BPM
@@ -2308,7 +2308,7 @@
     let partySpin = 0;
     let partyLastT = 0;
 
-    /** Beat number and how far into it we are; shared with pets.js through PW_SCENE. */
+    /** Beat number and how far into it we are; shared with companions.js through PW_SCENE. */
     function partyBeat() {
         const b = Math.max(0, performance.now() - partyStart) / PARTY_BEAT_MS;
         return { beat: Math.floor(b), phase: b - Math.floor(b) };
@@ -2809,15 +2809,15 @@
         }
         if (window.PW_AUDIO) window.PW_AUDIO.configure({ enabled: settings.soundEnabled, volume: settings.soundVolume });
         if (window.PW_AUDIO && window.PW_AUDIO.party) window.PW_AUDIO.party(settings.party ? partyStart : null, PARTY_BEAT_MS);
-        if (window.PW_PETS) window.PW_PETS.configure(m.pets || { enabled: false, list: [] });
+        if (window.PW_COMPANIONS) window.PW_COMPANIONS.configure(m.companions || { enabled: false, list: [] });
         updateOverlay();
         drawNow();
     });
 
-    // Small API for pets.js (the pets live in DOM elements on top).
+    // Small API for companions.js (the companions live in DOM elements on top).
     window.PW_SCENE = {
         size: () => ({ W, H, PS }),
-        post: (msg) => vscode.postMessage(msg), // the one VS Code API handle, shared with pets.js
+        post: (msg) => vscode.postMessage(msg), // the one VS Code API handle, shared with companions.js
         groundAt: (x) => surfaceAt(x), // art-pixel y of the ground surface
         // Party mode: whether the ball is down, the beat, and the light colour for a slot.
         party: () => {
