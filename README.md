@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.5.9-5c7cfa?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.6.2-5c7cfa?style=flat-square" />
   <img alt="No API Key" src="https://img.shields.io/badge/API%20key-none%20needed-2f9e44?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-495057?style=flat-square" />
   <img alt="VS Code" src="https://img.shields.io/badge/VS%20Code-%5E1.82.0-007acc?style=flat-square" />
@@ -359,6 +359,15 @@ python tools/build_vsix.py   # -> pixel-weather-live-<version>.vsix
 code --install-extension pixel-weather-live-<version>.vsix
 python tools/make_icon.py    # regenerate media/icon.png (optional)
 ```
+
+Built-in pets are split into packs under `media/mascots/`, laid out like the Add a Pet
+menu: `ai.js`, `memes.js` and `anime/<series>.js`. A pack holds everything about its
+characters: the pixel art, aliases, menu text, how each one fights (`fighters`, read by
+`battle.js`) and any signature moves (`acts`, run by `pets.js`). `media/mascots.js` merges
+the packs and holds the lookup helpers; `battle.js` and `pets.js` stay generic. To add a pack, create the file, then list it in three places:
+the `require` list in `media/mascots.js`, the webview script tags in `extension.js`
+(before `mascots.js`) and `INCLUDE` in `tools/build_vsix.py`. The menus read each pack's
+label, detail and count, so they need no change.
 
 ## Releasing
 

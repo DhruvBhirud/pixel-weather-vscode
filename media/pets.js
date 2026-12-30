@@ -191,6 +191,31 @@
         return { x0: w * 0.25, y0: h * 0.35, x1: w * 0.75, y1: h - 1, hx0: w * 0.35, hx1: w * 0.65, w, h };
     }
 
+    /**
+     * Gear sizes that hold still across frames. Effects drawn into a frame (sparks,
+     * lightning, a raised arm) make its box bigger, so sizes come from the smallest box
+     * over all frames, and the head's centre and top from the frame with the narrowest
+     * head. Without this, hats and scarves grow and shrink as the frames swap.
+     */
+    function steadyBox(p) {
+        if (!p.boxes) return null;
+        if (p.steady && p.steady.of === p.boxes) return p.steady;
+        const bs = p.boxes;
+        const head = bs.reduce((m, b) => (b.hx1 - b.hx0 < m.hx1 - m.hx0 ? b : m), bs[0]);
+        const body = bs.reduce((m, b) => (b.x1 - b.x0 < m.x1 - m.x0 ? b : m), bs[0]);
+        p.steady = {
+            of: bs,
+            x0: body.x0,
+            x1: body.x1,
+            bodyH: Math.min(...bs.map((b) => b.y1 + 1 - b.y0)),
+            headW: head.hx1 + 1 - head.hx0,
+            hx0: head.hx0,
+            hx1: head.hx1,
+            y0: Math.max(...bs.map((b) => b.y0)),
+        };
+        return p.steady;
+    }
+
     /** The lowest opaque row over all frames: this row stands on the ground. */
     function footRow(p) {
         if (!p.boxes) return p.nh - 1;
@@ -223,7 +248,9 @@
 
     // ---------- meme pets: a signature move and catchphrases ----------
     // How long each move lasts, in seconds.
-    const ACT_LIFE = { spin: 1.5, pop: 1.0, hop: 1.8, cry: 2.2, chomp: 1.2, sideeye: 1.6, chill: 2.5 };
+    // Meme moves are defined with the memes (media/mascots/memes.js, `acts`); this only
+    // runs them. ACT_API is what a move may do to its pet beyond setting its fields.
+    const ACT_API = { jump };
 
     function memeOf(p) {
         return (p.m.mascot && MASCOTS && (MASCOTS.MASCOTS[p.m.mascot] || {}).meme) || null;
@@ -233,26 +260,21 @@
     function startAct(p, env) {
         const meme = memeOf(p);
         if (!meme) return;
-        const life = ACT_LIFE[meme.act] || 1.5;
-        p.act = { kind: meme.act, t: 0, life, flipT: 0 };
+        const def = MASCOTS.act(meme.act) || {};
+        const life = def.life || 1.5;
+        p.act = { kind: meme.act, def, t: 0, life, flipT: 0 };
         const lines = (env && (env.rain || 0) > 0.2 && meme.rain) || meme.quips;
         say(p, lines[Math.floor(Math.random() * lines.length)], Math.max(1.6, life));
         if (p.state === "walk") p.state = "idle";
         p.timer = Math.max(p.timer, life + 0.3); // stay put for the whole move
-        if (meme.act === "cry") p.shiver = life;
-        if (meme.act === "pop") jump(p, 90);
+        if (def.start) def.start(p, ACT_API);
     }
 
     function tickAct(p, dt) {
         const a = p.act;
         if (!a) return;
         a.t += dt;
-        // Chipi Cat bounces on the spot; Shiba glances one way, then the other.
-        if (a.kind === "hop" && p.lift === 0) jump(p, 95);
-        if (a.kind === "sideeye") {
-            a.flipT -= dt;
-            if (a.flipT <= 0) { a.flipT = 0.4; p.dir = -p.dir; }
-        }
+        if (a.def.tick) a.def.tick(p, a, dt, ACT_API);
         if (a.t >= a.life) p.act = null;
     }
 
@@ -260,14 +282,7 @@
     function actPose(p) {
         const a = p.act;
         if (!a || p.bt) return null;
-        if (a.kind === "spin") {
-            // Turn about the vertical axis, never quite edge-on so it doesn't vanish.
-            const c = Math.cos(a.t * Math.PI * 4);
-            return { sx: (c < 0 ? -1 : 1) * Math.max(0.12, Math.abs(c)), extra: "" };
-        }
-        if (a.kind === "pop") return { sx: 1, extra: ` scale(${(1 + 0.3 * Math.sin((Math.PI * a.t) / a.life)).toFixed(2)})` };
-        if (a.kind === "chill") return { sx: 1, extra: ` rotate(${(Math.sin(a.t * 2) * 3).toFixed(1)}deg)` };
-        return null;
+        return a.def.pose ? a.def.pose(a) : null;
     }
 
     function attachDrag(p) {
@@ -609,7 +624,8 @@
                 // Memes do their thing now and then; Banana Cat cries more in the rain.
                 const meme = memeOf(p);
                 if (meme && !p.act && p.sayT <= 0) {
-                    const rate = meme.act === "cry" && env.rain > 0.2 ? 0.2 : 0.07;
+                    const def = MASCOTS.act(meme.act);
+                    const rate = def && def.rate ? def.rate(env) : 0.07;
                     if (Math.random() < dt * rate) startAct(p, env);
                 }
             } else if (p.state === "walk") {
@@ -967,14 +983,19 @@
         const { PS } = scene().size();
         const k = p.w / p.nw; // CSS px per sprite px
         const b = boxOf(p);
+        const sb = steadyBox(p);
         const mapX = (xn) => (flip ? left + p.w - xn * k : left + xn * k);
-        const bodyL = Math.min(mapX(b.x0), mapX(b.x1 + 1));
-        const bodyR = Math.max(mapX(b.x0), mapX(b.x1 + 1));
+        const bx0 = sb ? sb.x0 : b.x0, bx1 = sb ? sb.x1 : b.x1;
+        const bodyL = Math.min(mapX(bx0), mapX(bx1 + 1));
+        const bodyR = Math.max(mapX(bx0), mapX(bx1 + 1));
         const bodyW = bodyR - bodyL;
-        const bodyH = (b.y1 + 1 - b.y0) * k;
-        const headX = (mapX(b.hx0) + mapX(b.hx1 + 1)) / 2;
-        const headW = (b.hx1 + 1 - b.hx0) * k;
-        const headY = top + b.y0 * k;
+        const bodyH = (sb ? sb.bodyH : b.y1 + 1 - b.y0) * k;
+        const hx0 = sb ? sb.hx0 : b.hx0, hx1 = sb ? sb.hx1 : b.hx1;
+        const headX = (mapX(hx0) + mapX(hx1 + 1)) / 2;
+        const headW = (hx1 + 1 - hx0) * k;
+        // Follow a one-pixel walking bob, but not sparks that reach above the head.
+        const headTop = sb ? clamp(b.y0, sb.y0 - 1, sb.y0) : b.y0;
+        const headY = top + headTop * k;
         const front = flip ? 1 : -1; // sprites face left unless flipped
         const a = Math.max(2, Math.round(PS * Math.max(1, cfg.size))); // accessory pixel size
         const mirror = flip ? " scaleX(-1)" : "";
