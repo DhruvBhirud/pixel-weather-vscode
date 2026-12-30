@@ -319,6 +319,113 @@
                 ],
             },
         },
+        // Signature moves, by the name in `meme.act`. pets.js runs one for `life` seconds
+        // (it stops the pet and says a line); `start(p, api)` runs once, `tick(p, a, dt,
+        // api)` every frame, `pose(a)` returns { sx, extra } (horizontal scale, extra CSS
+        // transform) or null, and `rate(env)` is how often per second it plays on its own.
+        // `a` is the move in progress ({ t, life, flipT }); api.jump(p, power) hops.
+        acts: {
+            spin: {
+                life: 1.5,
+                // Turn about the vertical axis, never quite edge-on so it doesn't vanish.
+                pose: (a) => {
+                    const c = Math.cos(a.t * Math.PI * 4);
+                    return { sx: (c < 0 ? -1 : 1) * Math.max(0.12, Math.abs(c)), extra: "" };
+                },
+            },
+            pop: {
+                life: 1.0,
+                start: (p, api) => api.jump(p, 90),
+                pose: (a) => ({ sx: 1, extra: ` scale(${(1 + 0.3 * Math.sin((Math.PI * a.t) / a.life)).toFixed(2)})` }),
+            },
+            // Chipi Cat bounces on the spot.
+            hop: {
+                life: 1.8,
+                tick: (p, a, dt, api) => {
+                    if (p.lift === 0) api.jump(p, 95);
+                },
+            },
+            // Banana Cat shivers while it sobs, and cries more often in the rain.
+            cry: {
+                life: 2.2,
+                start: (p) => {
+                    p.shiver = 2.2;
+                },
+                rate: (env) => (env.rain > 0.2 ? 0.2 : 0.07),
+            },
+            chomp: { life: 1.2 },
+            // Shiba glances one way, then the other.
+            sideeye: {
+                life: 1.6,
+                tick: (p, a, dt) => {
+                    a.flipT -= dt;
+                    if (a.flipT <= 0) {
+                        a.flipT = 0.4;
+                        p.dir = -p.dir;
+                    }
+                },
+            },
+            chill: {
+                life: 2.5,
+                pose: (a) => ({ sx: 1, extra: ` rotate(${(Math.sin(a.t * 2) * 3).toFixed(1)}deg)` }),
+            },
+        },
+
+        // How each one fights (battle.js): weapon (accessories.js draws it), defending
+        // type, stats and moves.
+        fighters: {
+            // Memes fight with their own gimmicks; no weapon to hold.
+            bananacat: {
+                weapon: null, label: "banana peel", type: "grass",
+                stats: { hp: 70, atk: 70, def: 60, spd: 75 },
+                moves: [{ name: "Banana Peel", fx: "arc", power: 65, type: "grass", color: "#F6D53B" }],
+            },
+            huhcat: {
+                weapon: null, label: "HUH?! shout", type: "psychic",
+                stats: { hp: 65, atk: 80, def: 60, spd: 80 },
+                moves: [{ name: "HUH?!", fx: "wave", power: 70, type: "psychic", color: "#FFFFFF" }],
+            },
+            spincat: {
+                weapon: null, label: "spin attack", type: "normal",
+                stats: { hp: 75, atk: 75, def: 70, spd: 85 },
+                moves: [{ name: "Spin Attack", fx: "lunge", power: 65, melee: true, type: "normal" }],
+            },
+            chipicat: {
+                weapon: null, label: "dance of sparkles", type: "fairy",
+                stats: { hp: 65, atk: 75, def: 60, spd: 95 },
+                moves: [{ name: "Chipi Chipi", fx: "sparkles", power: 60, type: "fairy", color: "#FFE07A" }],
+            },
+            floppa: {
+                weapon: null, label: "pounce", type: "dark",
+                stats: { hp: 80, atk: 90, def: 65, spd: 75 },
+                moves: [{ name: "Floppa Pounce", fx: "slash", power: 75, melee: true, type: "dark", color: "#C99A62" }],
+            },
+            raccoon: {
+                weapon: null, label: "trash toss", type: "normal",
+                stats: { hp: 70, atk: 75, def: 65, spd: 85 },
+                moves: [{ name: "Trash Toss", fx: "arc", power: 65, type: "poison", color: "#8A8A90" }],
+            },
+            hamster: {
+                weapon: null, label: "sad violin", type: "normal",
+                stats: { hp: 60, atk: 70, def: 75, spd: 70 },
+                moves: [{ name: "Sad Violin", fx: "wave", power: 65, type: "psychic", color: "#C8A0FF" }],
+            },
+            hippo: {
+                weapon: null, label: "bite", type: "water",
+                stats: { hp: 95, atk: 85, def: 75, spd: 45 },
+                moves: [{ name: "Hippo Chomp", fx: "lunge", power: 80, melee: true, type: "water" }],
+            },
+            shiba: {
+                weapon: null, label: "much bark", type: "normal",
+                stats: { hp: 70, atk: 80, def: 65, spd: 80 },
+                moves: [{ name: "Such Bark", fx: "wave", power: 70, type: "normal", color: "#F6EBDD" }],
+            },
+            capybara: {
+                weapon: null, label: "wave of calm", type: "ground",
+                stats: { hp: 100, atk: 60, def: 90, spd: 40 },
+                moves: [{ name: "Chill Wave", fx: "stream", power: 65, type: "water", color: "#8FD0FF" }],
+            },
+        },
         // Other spellings people type, after normalising (lower case, spaces -> "-").
         aliases: {
             "banana-cat": "bananacat",

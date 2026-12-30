@@ -361,8 +361,10 @@ python tools/make_icon.py    # regenerate media/icon.png (optional)
 ```
 
 Built-in pets are split into packs under `media/mascots/`, laid out like the Add a Pet
-menu: `ai.js`, `memes.js` and `anime/<series>.js`. `media/mascots.js` merges them and
-holds the lookup helpers. To add a pack, create the file, then list it in three places:
+menu: `ai.js`, `memes.js` and `anime/<series>.js`. A pack holds everything about its
+characters: the pixel art, aliases, menu text, how each one fights (`fighters`, read by
+`battle.js`) and any signature moves (`acts`, run by `pets.js`). `media/mascots.js` merges
+the packs and holds the lookup helpers; `battle.js` and `pets.js` stay generic. To add a pack, create the file, then list it in three places:
 the `require` list in `media/mascots.js`, the webview script tags in `extension.js`
 (before `mascots.js`) and `INCLUDE` in `tools/build_vsix.py`. The menus read each pack's
 label, detail and count, so they need no change.

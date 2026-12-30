@@ -1275,6 +1275,146 @@
                 ],
             },
         },
+        // How each one fights (battle.js): weapon (accessories.js draws it), defending
+        // type, stats and moves.
+        fighters: {
+            tanjiro: {
+                weapon: "sword", label: "Water Breathing", type: "water",
+                stats: { hp: 85, atk: 88, def: 75, spd: 88 },
+                moves: [
+                    { name: "Water Wheel", fx: "wave", power: 75, type: "water", color: "#38BDF8" },
+                    { name: "Hinokami Kagura", fx: "slash", power: 90, melee: true, type: "fire", color: "#FF6B2B" },
+                ],
+            },
+            nezuko: {
+                weapon: null, label: "Exploding Blood", type: "fire",
+                stats: { hp: 92, atk: 90, def: 80, spd: 86 },
+                moves: [
+                    { name: "Exploding Blood", fx: "ball", power: 85, type: "fire", color: "#FF4D94" },
+                    { name: "Demon Kick", fx: "punch", power: 75, melee: true, type: "fighting" },
+                ],
+            },
+            zenitsu: {
+                weapon: "sword", label: "Thunder Breathing", type: "electric",
+                stats: { hp: 70, atk: 92, def: 60, spd: 110 },
+                moves: [
+                    { name: "Thunderclap & Flash", fx: "bolt", power: 90, type: "electric", color: "#FFE14A" },
+                    { name: "Sixfold", fx: "slash", power: 80, melee: true, type: "electric", color: "#FFF07A" },
+                ],
+            },
+            inosuke: {
+                weapon: "sword", label: "Beast Breathing", type: "fighting",
+                stats: { hp: 86, atk: 92, def: 72, spd: 88 },
+                moves: [
+                    { name: "Crazy Cutting", fx: "slash", power: 85, melee: true, type: "fighting", color: "#7DD3FC" },
+                    { name: "Pierce", fx: "lunge", power: 75, melee: true, type: "normal" },
+                ],
+            },
+            giyu: {
+                weapon: "sword", label: "Dead Calm", type: "water",
+                stats: { hp: 90, atk: 90, def: 92, spd: 94 },
+                moves: [
+                    { name: "Dead Calm", fx: "wave", power: 85, type: "water", color: "#2563EB" },
+                    { name: "Surface Slash", fx: "slash", power: 80, melee: true, type: "water", color: "#60A5FA" },
+                ],
+            },
+            rengoku: {
+                weapon: "sword", label: "Flame Breathing", type: "fire",
+                stats: { hp: 94, atk: 98, def: 82, spd: 92 },
+                moves: [
+                    { name: "Blazing Universe", fx: "slash", power: 90, melee: true, type: "fire", color: "#F97316" },
+                    { name: "Rengoku Ninth Form", fx: "beam", power: 95, type: "fire", color: "#FFD43B" },
+                ],
+            },
+            shinobu: {
+                weapon: "sword", label: "Insect Breathing", type: "poison",
+                stats: { hp: 72, atk: 84, def: 66, spd: 112 },
+                moves: [
+                    { name: "Butterfly Dance", fx: "sparkles", power: 75, type: "poison", color: "#C084FC" },
+                    { name: "Dragonfly Thrust", fx: "lunge", power: 82, melee: true, type: "bug", color: "#5EEAD4" },
+                ],
+            },
+            tengen: {
+                weapon: "sword", label: "Sound Breathing", type: "electric",
+                stats: { hp: 92, atk: 94, def: 80, spd: 100 },
+                moves: [
+                    { name: "Roar", fx: "wave", power: 85, type: "electric", color: "#F5C542" },
+                    { name: "String Performance", fx: "slash", power: 88, melee: true, type: "fire", color: "#FB7185" },
+                ],
+            },
+            mitsuri: {
+                weapon: "sword", label: "Love Breathing", type: "fairy",
+                stats: { hp: 88, atk: 92, def: 78, spd: 96 },
+                moves: [
+                    { name: "Shivers of First Love", fx: "slash", power: 84, melee: true, type: "fairy", color: "#FF85B3" },
+                    { name: "Catlove Shower", fx: "sparkles", power: 82, type: "fairy", color: "#86EFAC" },
+                ],
+            },
+            obanai: {
+                weapon: "sword", label: "Serpent Breathing", type: "poison",
+                stats: { hp: 80, atk: 90, def: 78, spd: 98 },
+                moves: [
+                    { name: "Twisting Serpent", fx: "wave", power: 82, type: "poison", color: "#2DD4BF" },
+                    { name: "Slithering Fang", fx: "slash", power: 86, melee: true, type: "dark", color: "#E2E8F0" },
+                ],
+            },
+            sanemi: {
+                weapon: "sword", label: "Wind Breathing", type: "flying",
+                stats: { hp: 92, atk: 98, def: 82, spd: 98 },
+                moves: [
+                    { name: "Dust Whirlwind", fx: "wave", power: 88, type: "flying", color: "#E2E8F0" },
+                    { name: "Gale Slash", fx: "slash", power: 86, melee: true, type: "flying", color: "#34D399" },
+                ],
+            },
+            muichiro: {
+                weapon: "sword", label: "Mist Breathing", type: "ice",
+                stats: { hp: 78, atk: 90, def: 74, spd: 108 },
+                moves: [
+                    { name: "Obscuring Clouds", fx: "wave", power: 84, type: "ice", color: "#5EEAD4" },
+                    { name: "Scattering Mist", fx: "slash", power: 86, melee: true, type: "water", color: "#99F6E4" },
+                ],
+            },
+            gyomei: {
+                weapon: "hammer", label: "Stone Breathing", type: "rock",
+                stats: { hp: 115, atk: 105, def: 105, spd: 78 },
+                moves: [
+                    { name: "Volcanic Rock", fx: "quake", power: 92, type: "rock", color: "#84CC16" },
+                    { name: "Upper Smash", fx: "smash", power: 95, melee: true, type: "fighting" },
+                ],
+            },
+            kanao: {
+                weapon: "sword", label: "Flower Breathing", type: "grass",
+                stats: { hp: 78, atk: 86, def: 74, spd: 102 },
+                moves: [
+                    { name: "Crimson Hanagoromo", fx: "leaves", power: 80, type: "grass", color: "#F472B6" },
+                    { name: "Equinoctial Eye", fx: "slash", power: 88, melee: true, type: "fairy", color: "#F9A8D4" },
+                ],
+            },
+            genya: {
+                weapon: "blaster", label: "Shotgun & Blade", type: "dark",
+                stats: { hp: 90, atk: 90, def: 78, spd: 80 },
+                moves: [
+                    { name: "Nichirin Shot", fx: "bullet", power: 85, type: "dark", color: "#F59E0B" },
+                    { name: "Demon Bite", fx: "lunge", power: 80, melee: true, type: "dark" },
+                ],
+            },
+            muzan: {
+                weapon: null, label: "Biokinesis", type: "dark",
+                stats: { hp: 120, atk: 108, def: 96, spd: 102 },
+                moves: [
+                    { name: "Blood Whips", fx: "slash", power: 95, melee: true, type: "dark", color: "#DC2626" },
+                    { name: "Black Blood Brambles", fx: "quake", power: 92, type: "poison", color: "#991B1B" },
+                ],
+            },
+            akaza: {
+                weapon: null, label: "Destructive Death", type: "fighting",
+                stats: { hp: 104, atk: 104, def: 88, spd: 104 },
+                moves: [
+                    { name: "Compass Needle", fx: "wave", power: 90, type: "ice", color: "#60A5FA" },
+                    { name: "Air Type", fx: "punch", power: 92, melee: true, type: "fighting" },
+                ],
+            },
+        },
         // Other spellings people type, after normalising (lower case, spaces -> "-").
         aliases: {
             "tanjiro-kamado": "tanjiro",

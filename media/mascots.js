@@ -23,6 +23,8 @@
      *   category: the Add a Pet entry it sits under ("ai", "meme" or "anime"); anime
      *     packs are the series listed under Anime.
      *   label / detail: menu text. item: how one pet is described ("Anime › One Piece").
+     *   fighters: per mascot, how it fights in fight mode (read by battle.js).
+     *   acts: optional signature moves by name (memes.js), run by pets.js.
      * A mascot in a pack:
      *   label: shown in pickers and tooltips.
      *   frames: one or two grids; with one grid the second frame is generated
@@ -37,6 +39,8 @@
     const MASCOTS = {};
     const ALIASES = {};
     const GROUPS = {};
+    const FIGHTERS = {};
+    const ACTS = {};
     for (const pack of PACKS) {
         GROUPS[pack.group] = pack;
         for (const [key, m] of Object.entries(pack.mascots)) {
@@ -45,6 +49,13 @@
             MASCOTS[key] = Object.assign({}, m, { group: pack.group });
         }
         Object.assign(ALIASES, pack.aliases);
+        Object.assign(FIGHTERS, pack.fighters);
+        Object.assign(ACTS, pack.acts);
+    }
+
+    /** A signature move by name ("spin", "cry", ...), or null. */
+    function act(kind) {
+        return Object.prototype.hasOwnProperty.call(ACTS, kind) ? ACTS[kind] : null;
     }
 
     /** Pack metadata (no characters), in menu order; only one category when given. */
@@ -137,5 +148,5 @@
         });
     }
 
-    return { MASCOTS, ALIASES, resolve, list, groupOf, packs, describe, frames, toDataUrls };
+    return { MASCOTS, ALIASES, FIGHTERS, resolve, list, groupOf, packs, describe, act, frames, toDataUrls };
 });

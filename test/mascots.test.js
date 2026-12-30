@@ -60,6 +60,28 @@ test("packs mirror the Add a Pet menu and own every mascot", () => {
     assert.equal(M.describe("nope"), "");
 });
 
+test("each pack's fighters are its own mascots, and every mascot can fight", () => {
+    assert.deepEqual(Object.keys(M.FIGHTERS).sort(), Object.keys(M.MASCOTS).sort());
+    assert.equal(M.act("constructor"), null);
+    assert.equal(M.act("nope"), null);
+});
+
+test("meme moves run through their pack's act hooks", () => {
+    const jumps = [];
+    const api = { jump: (p, power) => jumps.push(power) };
+    const pet = { lift: 0, dir: 1, shiver: 0 };
+    M.act("pop").start(pet, api);
+    M.act("cry").start(pet, api);
+    assert.deepEqual(jumps, [90]);
+    assert.equal(pet.shiver, 2.2);
+    const a = { t: 0, life: 1.6, flipT: 0 };
+    M.act("sideeye").tick(pet, a, 0.1, api);
+    assert.equal(pet.dir, -1);
+    assert.ok(Math.abs(M.act("spin").pose({ t: 0.2, life: 1.5 }).sx) >= 0.12);
+    assert.equal(M.act("cry").rate({ rain: 0.5 }), 0.2);
+    assert.equal(M.act("cry").rate({ rain: 0 }), 0.07);
+});
+
 test("toDataUrls is a no-op outside the browser", () => {
     assert.deepEqual(M.toDataUrls("claude", 3), []);
 });
@@ -77,10 +99,10 @@ test("memes are their own group, each with a move and lines to say", () => {
     assert.ok(!ai.some((m) => m.key === "bananacat"), "AI list has no memes");
     assert.ok(!ai.some((m) => m.key === "tanjiro"), "AI list has no Demon Slayer");
     assert.ok(!ai.some((m) => m.key === "luffy"), "AI list has no One Piece");
-    const ACTS = new Set(["spin", "pop", "hop", "cry", "chomp", "sideeye", "chill"]);
     for (const { key } of memes) {
         const { meme } = M.MASCOTS[key];
-        assert.ok(meme && ACTS.has(meme.act), `${key} has a known move`);
+        const act = meme && M.act(meme.act);
+        assert.ok(act && act.life > 0, `${key} has a known move`);
         assert.ok(meme.quips.length > 0, `${key} has lines`);
         if (meme.rain) assert.ok(meme.rain.length > 0, `${key} rain lines`);
         assert.equal(M.groupOf(key), "meme");

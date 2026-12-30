@@ -536,6 +536,70 @@
                 ],
             },
         },
+        // How each one fights (battle.js): weapon (accessories.js draws it), defending
+        // type, stats and moves.
+        fighters: {
+            claude: {
+                weapon: "sword", label: "sword", type: "normal",
+                stats: { hp: 75, atk: 85, def: 70, spd: 75 },
+                moves: [{ name: "Sword Slash", fx: "slash", power: 70, melee: true, type: "steel", color: "#E8EEF4" }],
+            },
+            gemini: {
+                weapon: "raygun", label: "twin laser gun", type: "fairy",
+                stats: { hp: 65, atk: 85, def: 60, spd: 90 },
+                moves: [{ name: "Twin Lasers", fx: "beam", power: 65, type: "electric", color: "#7AB8FF", twin: true }],
+            },
+            muse: {
+                weapon: "wand", label: "magic wand", type: "psychic",
+                stats: { hp: 70, atk: 80, def: 65, spd: 80 },
+                moves: [{ name: "Spark Spell", fx: "ball", power: 70, type: "fairy", color: "#FF7AD0" }],
+            },
+            chatgpt: {
+                weapon: "blaster", label: "blaster", type: "normal",
+                stats: { hp: 80, atk: 80, def: 75, spd: 70 },
+                moves: [{ name: "Blaster", fx: "bullet", power: 60, type: "normal", color: "#FF4A4A" }],
+            },
+            copilot: {
+                weapon: "hammer", label: "hammer", type: "steel",
+                stats: { hp: 85, atk: 90, def: 85, spd: 50 },
+                moves: [{ name: "Hammer Smash", fx: "smash", power: 80, melee: true, type: "steel", color: "#C0C8D0" }],
+            },
+            ollama: {
+                weapon: null, label: "llama spit", type: "normal",
+                stats: { hp: 80, atk: 70, def: 70, spd: 65 },
+                moves: [{ name: "Llama Spit", fx: "arc", power: 55, type: "normal", color: "#F4F4F4" }],
+            },
+            deepseek: {
+                weapon: null, label: "water spout", type: "water",
+                stats: { hp: 95, atk: 75, def: 70, spd: 55 },
+                moves: [{ name: "Water Spout", fx: "stream", power: 70, type: "water", color: "#4D9BFF" }],
+            },
+            huggingface: {
+                weapon: "gloves", label: "boxing gloves", type: "fighting",
+                stats: { hp: 85, atk: 85, def: 65, spd: 70 },
+                moves: [{ name: "Bear Hug Punch", fx: "punch", power: 70, melee: true, type: "fighting" }],
+            },
+            mistral: {
+                weapon: null, label: "claws", type: "normal",
+                stats: { hp: 60, atk: 80, def: 55, spd: 100 },
+                moves: [{ name: "Cat Scratch", fx: "slash", power: 60, melee: true, type: "normal", color: "#FF8205" }],
+            },
+            grok: {
+                weapon: "raygun", label: "railgun", type: "dark",
+                stats: { hp: 70, atk: 95, def: 60, spd: 60 },
+                moves: [{ name: "Railgun", fx: "beam", power: 85, type: "electric", color: "#7FD4FF" }],
+            },
+            clippy: {
+                weapon: null, label: "paperclip boomerang", type: "steel",
+                stats: { hp: 65, atk: 70, def: 80, spd: 75 },
+                moves: [{ name: "Paperclip Boomerang", fx: "boomerang", power: 60, type: "steel", color: "#B4BCC4" }],
+            },
+            perplexity: {
+                weapon: "bow", label: "bow", type: "psychic",
+                stats: { hp: 65, atk: 80, def: 60, spd: 85 },
+                moves: [{ name: "Arrow Shot", fx: "arrow", power: 65, type: "flying", color: "#2BB3C2" }],
+            },
+        },
         // Other spellings people type, after normalising (lower case, spaces -> "-").
         aliases: {
             "claude-code": "claude",
