@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.6.3
+
+- Enhanced all 13 **One Piece** built-in characters (`media/mascots/anime/onepiece.js`)
+  with richer shading, layered hair highlights, expressive eyes with glints, chin shadows,
+  updated outfits/props (all three Zoro katanas, Ace's red beads fixed cleanly off the
+  chin, Log Pose bracelets, suit lapels, woven straw hat), and unique Frame 2 effects.
+- Internal refactor: built-in mascot packs now live modularly under `media/mascots/`
+  with their own fighters and signature moves.
+
 ## 1.6.2
 
 - Fixed hats, scarves, ponchos and held items changing size and jumping when a pet's
